@@ -41,7 +41,7 @@ Priya Raman, **Nora Weiss**. *J. Invented Phys.*
 ### Eighth study
 
 2021\
-**Nora Weiss**. *Example Reviews*(2).
+**Nora Weiss**. *Example Reviews* (2).
 
 ### Ninth study
 

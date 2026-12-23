@@ -127,7 +127,15 @@ function mdBlock(p: Paragraph): string {
 
 // --- Plain text -------------------------------------------------------------
 
-const bare = (s: string) => s.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+/** An address as a reader sees it: no scheme, no percent-encoding. */
+function bare(s: string): string {
+  const short = s.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+  try {
+    return decodeURIComponent(short);
+  } catch {
+    return short; // a literal `%`
+  }
+}
 
 /**
  * Run text, plus the address of a link whose text does not already show it.
@@ -157,7 +165,9 @@ const txtRuns = (runs: Run[], shown = new Set<string>()) =>
 export function renderText(doc: LayoutDocument): string {
   const chunks: string[] = [];
   let header: string[] = [];
-  for (const b of blocksOf(doc)) {
+  const blocks = blocksOf(doc);
+  let shownInReference = new Set<string>();
+  for (const [i, b] of blocks.entries()) {
     if (!Array.isArray(b) && (b.role === "name" || b.role === "headline" || b.role === "contact")) {
       header.push(txtRuns(b.runs));
       continue;
@@ -182,7 +192,16 @@ export function renderText(doc: LayoutDocument): string {
       const text = txtRuns(b.runs);
       chunks.push(`${text}\n${"-".repeat([...text].length)}`);
     } else if (b.role === "reference") {
-      const line = txtRuns(b.runs, printedLinks([b]));
+      if (b.number !== undefined) {
+        // This reference's lines: up to the next number or the next block.
+        const lines = [b];
+        for (const next of blocks.slice(i + 1)) {
+          if (Array.isArray(next) || next.role !== "reference" || next.number !== undefined) break;
+          lines.push(next);
+        }
+        shownInReference = printedLinks(lines);
+      }
+      const line = txtRuns(b.runs, shownInReference);
       if (b.number === undefined) chunks.push(`${chunks.pop()}\n    ${line}`);
       else chunks.push(`[${b.number}] ${line}`);
     } else {

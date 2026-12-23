@@ -13,6 +13,6 @@ Postdoctoral Researcher
 5. **Nora Weiss**. Fifth study. *Example Letters*. Nov 2022.
 6. Priya Raman, **Nora Weiss**. Sixth study. *J. Invented Phys.* 2022.
 7. **Nora Weiss**. Seventh study. 2021. Preprint.
-8. **Nora Weiss**. Eighth study. *Example Reviews*(2). 2021.
+8. **Nora Weiss**. Eighth study. *Example Reviews* (2). 2021.
 9. **Nora Weiss**. Ninth study. 2020.
 10. Mehdi Haddad, **Nora Weiss**. Tenth study. *Example Letters*. 2019.

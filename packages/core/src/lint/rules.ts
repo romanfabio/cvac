@@ -452,23 +452,34 @@ function* texts(node: unknown, path: Path): Generator<[string, Path]> {
 
 const PICTOGRAPH = /\p{Extended_Pictographic}/u;
 
+/** The user's own characters in the citation template that gets rendered. */
+function templateText({ content, theme, resolvedTheme }: LintContext) {
+  const style = resolvedTheme.format.publications.style;
+  const parsed = parseTemplate(theme?.format?.publications?.[style] ?? "");
+  if ("error" in parsed || !content.sections.some((s) => s.type === "publications")) return [];
+  const path: Path = ["format", "publications", style];
+  return [{ text: templateLiterals(parsed.nodes).replace(/\n/g, ""), path }];
+}
+
 const emoji: Rule = {
   id: "emoji",
   level: "warning",
   summary: "Emoji and pictographs are often stripped or garbled by ATS parsers.",
-  check({ resolved }) {
+  check(ctx) {
     const out: Finding[] = [];
-    for (const [text, path] of texts(resolved, [])) {
+    const check = (text: string, path: Path, origin: "content" | "theme") => {
       const found = [...new Set([...text].filter((ch) => PICTOGRAPH.test(ch)))];
       if (found.length) {
         out.push({
           message: `Text contains ${found.join(" ")}`,
           help: "Use words instead (e.g. 'Email:' rather than an envelope icon)",
           path,
-          origin: "content",
+          origin,
         });
       }
-    }
+    };
+    for (const [text, path] of texts(ctx.resolved, [])) check(text, path, "content");
+    for (const { text, path } of templateText(ctx)) check(text, path, "theme");
     return out;
   },
 };
@@ -477,7 +488,8 @@ const missingGlyphsRule: Rule = {
   id: "missing-glyphs",
   level: "error",
   summary: "Characters the font cannot draw come out as empty boxes, and may not be extractable.",
-  check({ resolved, theme, resolvedTheme, fonts }) {
+  check(ctx) {
+    const { resolved, resolvedTheme, fonts } = ctx;
     if (!fonts) return [];
     const families = [...new Set(Object.values(resolvedTheme.fonts).map((f) => f.family))];
     const faces = families.flatMap((family) => {
@@ -499,13 +511,7 @@ const missingGlyphsRule: Rule = {
       }
     };
     for (const [text, path] of texts(resolved, [])) check(text, path, "content");
-    // The user's citation templates put their own characters on the page.
-    for (const style of ["entries", "numbered"] as const) {
-      const parsed = parseTemplate(theme?.format?.publications?.[style] ?? "");
-      if ("error" in parsed) continue;
-      const literals = templateLiterals(parsed.nodes).replace(/\n/g, "");
-      check(literals, ["format", "publications", style], "theme");
-    }
+    for (const { text, path } of templateText(ctx)) check(text, path, "theme");
     return out;
   },
 };

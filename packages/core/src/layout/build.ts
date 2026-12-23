@@ -356,7 +356,13 @@ class Builder {
         doi: value(it.doi ? `doi.org/${it.doi}` : undefined, doiUrl),
         url: value(it.url ? stripProtocol(it.url) : undefined, it.url),
       };
-      const lines = fillTemplate(nodes, values).map((line) =>
+      // A template can come out empty (only `[{doi}]`, no DOI): the title
+      // then stands in, so no publication vanishes and numbers stay 1..n.
+      let filled = fillTemplate(nodes, values);
+      if (style === "numbered" && !filled.length) {
+        filled = [values.title.map((part) => ({ ...part, bold: false, italic: false }))];
+      }
+      const lines = filled.map((line) =>
         line.map((piece): Run => {
           const run: Run = {
             text: piece.text,

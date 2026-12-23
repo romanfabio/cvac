@@ -85,6 +85,8 @@ export function parseYamlWith<S extends z.ZodType>(
   schema: S,
   source: string,
   opts: ParseOptions = {},
+  /** Adjust the YAML tree before it is turned into data. */
+  prepare?: (doc: Document.Parsed) => void,
 ): { result: ParseResult<z.output<S>>; src: SourceDoc } {
   const src = new SourceDoc(source, opts.file);
   const diagnostics: Diagnostic[] = [];
@@ -117,6 +119,7 @@ export function parseYamlWith<S extends z.ZodType>(
   }
   if (diagnostics.some((d) => d.severity === "error")) return { result: { diagnostics }, src };
 
+  prepare?.(src.doc);
   const data: unknown = src.doc.toJS() ?? {};
   // reportInput: issues carry the offending value, needed to tell
   // "missing" apart from "wrong type" and to build helpful messages.

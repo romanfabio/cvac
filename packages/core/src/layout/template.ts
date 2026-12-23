@@ -4,6 +4,7 @@
  * - `{field}` is replaced by the publication's value.
  * - `[...]` is left out when a field directly inside it is empty, or when it
  *   only holds other groups and all of them are left out.
+ * - `[a|b]` is the first of `a` and `b` that is not left out.
  * - `*italic*` and `**bold**` set emphasis.
  * - A backslash makes the next character literal.
  *
@@ -28,7 +29,7 @@ export type TemplateField = (typeof TEMPLATE_FIELDS)[number];
 export type TemplateNode =
   | { kind: "text"; text: string }
   | { kind: "field"; name: TemplateField }
-  | { kind: "group"; children: TemplateNode[] }
+  | { kind: "group"; alternatives: TemplateNode[][] }
   | { kind: "bold" | "italic"; children: TemplateNode[] };
 
 export type ParsedTemplate = { nodes: TemplateNode[] } | { error: string };
@@ -52,7 +53,12 @@ const isField = (name: string): name is TemplateField =>
 
 export function parseTemplate(source: string): ParsedTemplate {
   const root: TemplateNode[] = [];
-  const stack: { closer: "]" | "*" | "**"; children: TemplateNode[] }[] = [];
+  const stack: {
+    closer: "]" | "*" | "**";
+    children: TemplateNode[];
+    /** Of a group: `|` adds another. */
+    alternatives?: TemplateNode[][];
+  }[] = [];
   const out = () => stack.at(-1)?.children ?? root;
   const literal = (text: string) => {
     const list = out();
@@ -60,7 +66,7 @@ export function parseTemplate(source: string): ParsedTemplate {
     if (last?.kind === "text") last.text += text;
     else list.push({ kind: "text", text });
   };
-  const open = (kind: "group" | "bold" | "italic", closer: "]" | "*" | "**") => {
+  const open = (kind: "bold" | "italic", closer: "*" | "**") => {
     const children: TemplateNode[] = [];
     out().push({ kind, children });
     stack.push({ closer, children });
@@ -85,7 +91,14 @@ export function parseTemplate(source: string): ParsedTemplate {
     } else if (ch === "}") {
       return { error: "'}' has no matching '{' (write \\} for a literal brace)" };
     } else if (ch === "[") {
-      open("group", "]");
+      const children: TemplateNode[] = [];
+      const alternatives = [children];
+      out().push({ kind: "group", alternatives });
+      stack.push({ closer: "]", children, alternatives });
+    } else if (ch === "|" && top === "]") {
+      const group = stack.at(-1) as (typeof stack)[number];
+      group.children = [];
+      group.alternatives?.push(group.children);
     } else if (ch === "]") {
       if (top !== "]") {
         return { error: "']' has no matching '[', or emphasis inside the brackets is not closed" };
@@ -117,9 +130,12 @@ export function parseTemplate(source: string): ParsedTemplate {
 /** The template's own text, without placeholders and syntax. */
 export function templateLiterals(nodes: TemplateNode[]): string {
   return nodes
-    .map((n) =>
-      n.kind === "text" ? n.text : n.kind === "field" ? "" : templateLiterals(n.children),
-    )
+    .map((n) => {
+      if (n.kind === "text") return n.text;
+      if (n.kind === "field") return "";
+      if (n.kind === "group") return n.alternatives.map(templateLiterals).join("");
+      return templateLiterals(n.children);
+    })
     .join("");
 }
 
@@ -152,12 +168,13 @@ function expand(
       }
     } else if (node.kind === "group") {
       seen.groups++;
-      const inner = { empty: false, fields: 0, groups: 0, kept: 0 };
-      const tokens = expand(node.children, values, style, inner);
-      const drop = inner.empty || (!inner.fields && inner.groups > 0 && !inner.kept);
-      if (!drop) {
+      for (const children of node.alternatives) {
+        const inner = { empty: false, fields: 0, groups: 0, kept: 0 };
+        const tokens = expand(children, values, style, inner);
+        if (inner.empty || (!inner.fields && inner.groups > 0 && !inner.kept)) continue;
         seen.kept++;
         out.push(...tokens);
+        break;
       }
     } else {
       out.push(...expand(node.children, values, { ...style, [node.kind]: true }, seen));

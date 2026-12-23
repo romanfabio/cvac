@@ -1,3 +1,4 @@
+import { isScalar, visit } from "yaml";
 import type { Diagnostic as Diag, Diagnostic } from "../diagnostics.ts";
 import { isLocalized } from "../model/common.ts";
 import { type Content, Content as ContentSchema, SECTION_TYPES } from "../model/content.ts";
@@ -15,7 +16,7 @@ export function parseContent(source: string, opts: ParseOptions = {}): ParseResu
 }
 
 function parseContentInner(source: string, opts: ParseOptions): ParseResult<Content> {
-  const { result, src } = parseYamlWith(ContentSchema, source, opts);
+  const { result, src } = parseYamlWith(ContentSchema, source, opts, keepNumbersAsWritten);
   improveDiscriminatorMessages(result.diagnostics);
   if (!result.value) return result;
 
@@ -25,6 +26,23 @@ function parseContentInner(source: string, opts: ParseOptions): ParseResult<Cont
     return { diagnostics: result.diagnostics };
   }
   return result;
+}
+
+/**
+ * Article numbers and pages are text: unquoted `012301` must not become the
+ * number 12301.
+ */
+function keepNumbersAsWritten(
+  doc: Parameters<NonNullable<Parameters<typeof parseYamlWith>[3]>>[0],
+) {
+  visit(doc, {
+    Pair(_, { key, value }) {
+      if (!isScalar(key) || !["volume", "issue", "pages"].includes(String(key.value))) return;
+      if (isScalar(value) && typeof value.value === "number" && value.source) {
+        value.value = value.source;
+      }
+    },
+  });
 }
 
 /** Parse and validate a theme file (`theme.yaml`). */

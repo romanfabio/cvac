@@ -159,7 +159,7 @@ Your own name is bold in the author list. An author marked `self: true` is alway
 
 1. each of `basics.authorNames`, if you set it (e.g. `[J. Doe, "Doe, J."]`), as the whole author name;
 2. `basics.name`, as the whole author name;
-3. each word of `basics.name`, last one first (for `Jane Doe`: `Doe`, then `Jane`), as a word of an author's name. Initials are skipped.
+3. each word of `basics.name`, last one first (for `Jane Doe`: `Doe`, then `Jane`), as a word of an author's name. Initials, suffixes and degrees (`Jr.`, `III`, `PhD`, …) are skipped.
 
 The first of these that matches any author decides. If it matches exactly one, that author is bold; if it matches several, none is.
 
@@ -179,14 +179,15 @@ format:
   publications:
     style: entries      # or numbered
     # maxAuthors: 6     # longer author lists show this many, then "et al." (default: all)
-    entries: "[{authors}. ][*{venue}*[ {volume}][({issue})][, {pages}].][ {status}.][ {doi}]"
-    numbered: "[{authors}. ]{title}.[ *{venue}*[ {volume}][({issue})][, {pages}].][ {date}.][ {status}.][ {doi}]"
+    entries: "[{authors}. ][*{venue}*[ {volume}({issue})| {volume}| ({issue})][, {pages}].][ {status}.][ {doi}]"
+    numbered: "[{authors}. ]{title}.[ *{venue}*[ {volume}({issue})| {volume}| ({issue})][, {pages}].][ {date}.][ {status}.][ {doi}]"
 ```
 
 - **Placeholders:** `{authors}`, `{title}`, `{venue}`, `{volume}`, `{issue}`, `{pages}`, `{date}` (as `format.date`), `{year}`, `{status}`, `{doi}`, `{url}`.
 - **Optional parts:** `[...]` is left out when a placeholder directly inside it has no value.
+- **Alternatives:** `[a|b]` is the first of the two that is not left out.
 - **Emphasis:** `*italic*` and `**bold**`.
-- **Literal characters:** put a backslash before `[ ] { } *`. In double-quoted YAML, write it twice (`"\\["`).
+- **Literal characters:** put a backslash before `[ ] { } * |`. In double-quoted YAML, write it twice (`"\\["`).
 - A full stop is not repeated after a value that already ends in `.`, `?` or `!`.
 - `\n` in a double-quoted template starts a new line.
 

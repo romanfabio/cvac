@@ -7,6 +7,7 @@ import {
   buildMarkdown,
   buildText,
   layout,
+  lint,
   parseContent,
   parseTheme,
 } from "../src/index.ts";
@@ -44,6 +45,15 @@ describe("citation templates", () => {
     expect(text("{title}.", { title: "Why?" })).toBe("Why?");
   });
 
+  it("takes the first alternative that has its fields", () => {
+    const t = "V[ {volume}({issue})| {volume}| ({issue})]";
+    expect(text(t, { volume: "1", issue: "2" })).toBe("V 1(2)");
+    expect(text(t, { volume: "1" })).toBe("V 1");
+    expect(text(t, { issue: "2" })).toBe("V (2)");
+    expect(text(t)).toBe("V");
+    expect(text("a|b [c\\|d]")).toBe("a|b c|d");
+  });
+
   it("reads emphasis, escapes and line breaks", () => {
     const [line] = fill("***a*** **b *c*** \\[\\*\\{\\}\\]");
     expect(line?.map((p) => [p.text, p.bold, p.italic])).toEqual([
@@ -64,6 +74,51 @@ describe("citation templates", () => {
     expect(parseTemplate(bad)).toHaveProperty("error");
     const theme = parseTheme(`format:\n  publications:\n    entries: ${JSON.stringify(bad)}\n`);
     expect(theme.diagnostics).toMatchObject([{ path: ["format", "publications", "entries"] }]);
+  });
+});
+
+describe("review findings", () => {
+  const publications = (items: string) => cv(`  - type: publications\n    items:\n${items}`);
+  const doiOnly = (style: "entries" | "numbered") => ({
+    format: { publications: { style, numbered: "[{doi}]" } },
+  });
+
+  it("keeps an item whose template comes out empty, so numbers have no holes", async () => {
+    const c = publications(
+      "      - { title: No DOI }\n      - { title: Has one, doi: 10.5555/x }\n",
+    );
+    const theme = doiOnly("numbered");
+    expect(buildText(c, { theme }).text).toContain("[1] No DOI\n\n[2] doi.org/10.5555/x");
+    const r = await buildDocx(c, { theme });
+    const xml = strFromU8(unzipSync(r.docx as Uint8Array)["word/document.xml"] as Uint8Array);
+    expect(xml).not.toContain("{cvac");
+  });
+
+  it("keeps unquoted pages and article numbers as written", () => {
+    const c = publications("      - { title: T, volume: 007, issue: 3, pages: 012301 }\n");
+    expect(c.sections[0]?.items[0]).toMatchObject({ volume: "007", issue: "3", pages: "012301" });
+  });
+
+  it("prints an encoded DOI once in plain text, also from a later template line", () => {
+    const c = publications("      - { title: T, doi: '10.1002/a<1::b>3#4' }\n");
+    for (const style of ["entries", "numbered"] as const) {
+      const theme = { format: { publications: { style, numbered: "{title}\n{doi}" } } };
+      expect(buildText(c, { theme }).text).not.toContain("(https://");
+    }
+  });
+
+  it("lints the characters of the template in use only", () => {
+    const c = publications("      - { title: T }\n");
+    const found = (style: "entries" | "numbered") =>
+      lint(c, {
+        theme: { format: { publications: { style, numbered: "📄 \u{4e00}{title}" } } },
+        fonts,
+      })
+        .filter((d) => d.code === "lint/emoji" || d.code === "lint/missing-glyphs")
+        .map((d) => d.code)
+        .sort();
+    expect(found("numbered")).toEqual(["lint/emoji", "lint/missing-glyphs"]);
+    expect(found("entries")).toEqual([]);
   });
 });
 
@@ -90,11 +145,19 @@ describe("own name in an author list", () => {
     expect(find(["Jane Mary Doe", "Jane Mary Doe"])).toBeUndefined();
   });
 
+  it("does not take a suffix or degree for a surname", () => {
+    for (const name of ["John Smith Jr.", "John Smith III", "John Smith, Ph.D."]) {
+      expect(find(["A. Other Jr. III PhD", "J. Smith"], undefined, name)).toBe("J. Smith");
+    }
+  });
+
   it("matches whole words only, and no lone initial", () => {
     expect(find(["Doeman", "Bo Chu"])).toBeUndefined();
     expect(find(["F. Chu"], undefined, "Jane F. Doe")).toBeUndefined();
   });
 });
+
+const fonts = loadBundledFonts();
 
 const cv = (sections: string) => {
   const r = parseContent(`basics: { name: Ann Lee, email: a@example.com }\nsections:\n${sections}`);
@@ -164,7 +227,6 @@ describe("publications section", () => {
     expect(buildMarkdown(two, opts).text).toContain("1. **Ann Lee**, Bo Chu. [One]");
     expect(buildMarkdown(two, opts).text).toContain("\n2. Cy Lee, **AL**. Two.\n");
     expect(buildText(two, opts).text).toContain("[2] Cy Lee, AL. Two.");
-    const fonts = loadBundledFonts();
     expect(buildHtml(two, { ...opts, fonts }).text).toContain('list-style-type:"[2] "');
   });
 

@@ -80,9 +80,10 @@ export const defaultTheme = {
     date: "MMM YYYY",
     publications: {
       style: "entries",
-      entries: "[{authors}. ][*{venue}*[ {volume}][({issue})][, {pages}].][ {status}.][ {doi}]",
+      entries:
+        "[{authors}. ][*{venue}*[ {volume}({issue})| {volume}| ({issue})][, {pages}].][ {status}.][ {doi}]",
       numbered:
-        "[{authors}. ]{title}.[ *{venue}*[ {volume}][({issue})][, {pages}].][ {date}.][ {status}.][ {doi}]",
+        "[{authors}. ]{title}.[ *{venue}*[ {volume}({issue})| {volume}| ({issue})][, {pages}].][ {date}.][ {status}.][ {doi}]",
     },
   },
 } as const satisfies Theme;
