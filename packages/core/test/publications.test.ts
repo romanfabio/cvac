@@ -43,6 +43,10 @@ describe("citation templates", () => {
     const t = "[{authors}. ][{venue}.][ {status}.]";
     expect(text(t, { authors: "Doe, J.", status: "In press" })).toBe("Doe, J. In press.");
     expect(text("{title}.", { title: "Why?" })).toBe("Why?");
+    const quoted = "[“{title}”]. {year}";
+    expect(text(quoted, { title: "Why?", year: "2024" })).toBe("“Why?” 2024");
+    expect(text(quoted, { title: "Because", year: "2024" })).toBe("“Because”. 2024");
+    expect(text("[“{title}”]")).toBe("");
   });
 
   it("takes the first alternative that has its fields", () => {
@@ -224,9 +228,9 @@ describe("publications section", () => {
 
   it("writes the numbers in every linear format", () => {
     const opts = { theme: numbered };
-    expect(buildMarkdown(two, opts).text).toContain("1. **Ann Lee**, Bo Chu. [One]");
-    expect(buildMarkdown(two, opts).text).toContain("\n2. Cy Lee, **AL**. Two.\n");
-    expect(buildText(two, opts).text).toContain("[2] Cy Lee, AL. Two.");
+    expect(buildMarkdown(two, opts).text).toContain("1. **Ann Lee**, Bo Chu. “[One]");
+    expect(buildMarkdown(two, opts).text).toContain("\n2. Cy Lee, **AL**. “Two”.\n");
+    expect(buildText(two, opts).text).toContain("[2] Cy Lee, AL. “Two”.");
     expect(buildHtml(two, { ...opts, fonts }).text).toContain('list-style-type:"[2] "');
   });
 

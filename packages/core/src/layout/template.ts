@@ -202,15 +202,17 @@ export function fillTemplate(nodes: TemplateNode[], values: Values): Piece[][] {
   const add = (t: Token, text: string) => {
     let line = lines.at(-1) as Piece[];
     let rest = text;
-    // A literal full stop after a value that already ends a sentence.
+    // A literal full stop after a value that already ends a sentence, also
+    // when a closing quote comes between: “Why?” takes none.
     if (!t.fromField && previous?.fromField && /[.?!]$/.test(previous.text)) {
-      rest = rest.replace(/^\./, "");
+      rest = rest.replace(/^(["”’»]*)\./, "$1");
     }
     // Groups that dropped out must not leave double or leading spaces.
     const last = line.at(-1);
     if (!last || last.text.endsWith(" ")) rest = rest.replace(/^ +/, "");
     if (!rest) return;
-    previous = { ...t, text: rest };
+    // A closing quote leaves the sentence as ended as it was.
+    if (!(previous && /^["”’»]+$/.test(rest))) previous = { ...t, text: rest };
     if (
       last &&
       last.bold === t.bold &&

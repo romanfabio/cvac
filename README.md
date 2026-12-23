@@ -180,7 +180,7 @@ format:
     style: entries      # or numbered
     # maxAuthors: 6     # longer author lists show this many, then "et al." (default: all)
     entries: "[{authors}. ][*{venue}*[ {volume}({issue})| {volume}| ({issue})][, {pages}].][ {status}.][ {doi}]"
-    numbered: "[{authors}. ]{title}.[ *{venue}*[ {volume}({issue})| {volume}| ({issue})][, {pages}].][ {date}.][ {status}.][ {doi}]"
+    numbered: "[{authors}. ][“{title}”].[ *{venue}*[ {volume}({issue})| {volume}| ({issue})][, {pages}].][ {date}.][ {status}.][ {doi}]"
 ```
 
 - **Placeholders:** `{authors}`, `{title}`, `{venue}`, `{volume}`, `{issue}`, `{pages}`, `{date}` (as `format.date`), `{year}`, `{status}`, `{doi}`, `{url}`.

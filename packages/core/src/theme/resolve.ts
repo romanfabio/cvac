@@ -83,7 +83,7 @@ export const defaultTheme = {
       entries:
         "[{authors}. ][*{venue}*[ {volume}({issue})| {volume}| ({issue})][, {pages}].][ {status}.][ {doi}]",
       numbered:
-        "[{authors}. ]{title}.[ *{venue}*[ {volume}({issue})| {volume}| ({issue})][, {pages}].][ {date}.][ {status}.][ {doi}]",
+        "[{authors}. ][“{title}”].[ *{venue}*[ {volume}({issue})| {volume}| ({issue})][, {pages}].][ {date}.][ {status}.][ {doi}]",
     },
   },
 } as const satisfies Theme;

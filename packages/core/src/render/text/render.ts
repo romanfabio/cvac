@@ -158,8 +158,21 @@ const printedLinks = (paragraphs: Paragraph[]) =>
       .flatMap((r) => (r.link && bare(r.link) === bare(r.text.trim()) ? [bare(r.link)] : [])),
   );
 
-const txtRuns = (runs: Run[], shown = new Set<string>()) =>
-  runs.map((r) => txtRun(r, shown)).join("");
+function txtRuns(runs: Run[], shown = new Set<string>()): string {
+  let out = "";
+  let held = ""; // a link's address, waiting for the closing quote
+  runs.forEach((r, i) => {
+    const text = txtRun(r, shown);
+    const [, quotes = "", rest = ""] = /^([”’»]*)(.*)$/s.exec(text) ?? [];
+    out += quotes + held + rest;
+    held = "";
+    if (/^[”’»]/.test(runs[i + 1]?.text ?? "") && text !== oneLine(r.text)) {
+      held = text.slice(oneLine(r.text).length);
+      out = out.slice(0, -held.length);
+    }
+  });
+  return out;
+}
 
 /** Render a layout as plain text: headings underlined, highlights as `- ` lines. */
 export function renderText(doc: LayoutDocument): string {
