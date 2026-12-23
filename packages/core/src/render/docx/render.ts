@@ -20,13 +20,14 @@ import {
 } from "docx";
 import type { Diagnostic } from "../../diagnostics.ts";
 import type { FontSet } from "../../fonts.ts";
-import type {
-  BlockRole,
-  Paragraph as IrParagraph,
-  LayoutDocument,
-  PhotoBox,
-  Run,
-  TextStyle,
+import {
+  type BlockRole,
+  type Paragraph as IrParagraph,
+  KEPT_SPACE,
+  type LayoutDocument,
+  type PhotoBox,
+  type Run,
+  type TextStyle,
 } from "../../layout/ir.ts";
 import { DEFAULT_DOCUMENT_DATE } from "../pdf/render.ts";
 import { describeFonts } from "./fonts.ts";
@@ -352,7 +353,8 @@ function photoCrop(photo: PhotoBox): PhotoCrop {
 function run(r: Run): ParagraphChild {
   // Word breaks lines itself: a no-break space before a separator binds it
   // to the item before, so no line starts with " · ".
-  const content = r.separator ? r.text.replace(/^ /, "\u00a0") : r.text;
+  const kept = r.text.replaceAll(KEPT_SPACE, "\u00a0");
+  const content = r.separator ? kept.replace(/^ /, "\u00a0") : kept;
   const text = new TextRun({ text: content, ...runProps(r.style) });
   return r.link ? new ExternalHyperlink({ link: r.link, children: [text] }) : text;
 }

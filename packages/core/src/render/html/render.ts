@@ -1,12 +1,13 @@
 import type { Diagnostic } from "../../diagnostics.ts";
 import { type FontFace, type FontSet, selectFace } from "../../fonts.ts";
-import type {
-  Block,
-  LayoutDocument,
-  Paragraph,
-  PhotoBox,
-  Run,
-  TextStyle,
+import {
+  type Block,
+  KEPT_SPACE,
+  type LayoutDocument,
+  type Paragraph,
+  type PhotoBox,
+  type Run,
+  type TextStyle,
 } from "../../layout/ir.ts";
 import { describeFonts } from "../docx/fonts.ts";
 import { subsetFont } from "./subset.ts";
@@ -255,7 +256,8 @@ class HtmlRenderer {
     return runs
       .map((r) => {
         // Like the DOCX: a no-break space keeps " · " with the item before.
-        const t = r.separator ? r.text.replace(/^ /, " ") : r.text;
+        const kept = r.text.replaceAll(KEPT_SPACE, "\u00a0");
+        const t = r.separator ? kept.replace(/^ /, " ") : kept;
         const c = this.cls(this.textCss(r.style, t));
         const tag = strong && r.style.weight >= 600 ? "strong" : r.style.italic ? "em" : "span";
         const body = `<${tag} class="${c}">${text(t)}</${tag}>`;

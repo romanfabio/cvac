@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildMarkdown, buildText, layout, parseContent } from "../src/index.ts";
+import { KEPT_SPACE } from "../src/layout/ir.ts";
 import { FIXTURES, fixtureOptions, loadFixture } from "./fixtures.ts";
 
 /**
@@ -87,7 +88,7 @@ describe("text round-trip", () => {
       const runs = l.blocks
         .flatMap((b) => (b.kind === "group" ? b.blocks : [b]))
         .flatMap((p) => [...p.runs, ...(p.aside ?? [])])
-        .map((r) => norm(r.text))
+        .map((r) => norm(r.text.replaceAll(KEPT_SPACE, " ")))
         .filter(Boolean);
       const { md, txt } = build(name, locale);
       for (const [label, text] of [

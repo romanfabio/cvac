@@ -23,6 +23,8 @@ export interface ResolvedTheme {
       numbered: string;
       /** Authors listed before "et al."; all when absent. */
       maxAuthors?: number;
+      /** Venues and author names this short are never broken across lines. */
+      keepTogether: number;
     };
   };
   header: { align: "left" | "center"; nameColor: "text" | "accent" };
@@ -80,6 +82,7 @@ export const defaultTheme = {
     date: "MMM YYYY",
     publications: {
       style: "entries",
+      keepTogether: 25,
       entries:
         "[{authors}. ][*{venue}*[ {volume}({issue})| {volume}| ({issue})][, {pages}].][ {status}.][ {doi}]",
       numbered:
@@ -476,6 +479,7 @@ export function resolveTheme(theme?: Theme): { theme: ResolvedTheme; diagnostics
           style: t.format?.publications?.style ?? d.format.publications.style,
           entries: t.format?.publications?.entries ?? d.format.publications.entries,
           numbered: t.format?.publications?.numbered ?? d.format.publications.numbered,
+          keepTogether: t.format?.publications?.keepTogether ?? d.format.publications.keepTogether,
           ...(t.format?.publications?.maxAuthors
             ? { maxAuthors: t.format.publications.maxAuthors }
             : {}),

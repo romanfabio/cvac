@@ -1,13 +1,14 @@
 /// <reference path="./linebreak.d.ts" />
 import { LineBreaker } from "linebreak";
-import type {
-  Block,
-  BlockRole,
-  LayoutDocument,
-  Paragraph,
-  PhotoBox,
-  Run,
-  TextStyle,
+import {
+  type Block,
+  type BlockRole,
+  KEPT_SPACE,
+  type LayoutDocument,
+  type Paragraph,
+  type PhotoBox,
+  type Run,
+  type TextStyle,
 } from "../../layout/ir.ts";
 
 /** Text metrics provider (pdfkit in production, a fake in tests). */
@@ -485,8 +486,27 @@ class Typesetter {
     }
 
     const out: Unit[] = [];
-    const breaker = new LineBreaker(text);
+    const breaker = new LineBreaker(text.replaceAll(KEPT_SPACE, "\u00a0"));
     let last = 0;
+    const unitOf = (from: number, to: number, required: boolean): Unit | undefined => {
+      const pieces: Piece[] = [];
+      for (const b of bounds) {
+        const s = Math.max(from, b.start);
+        const e = Math.min(to, b.end);
+        if (s >= e) continue;
+        const t = text.slice(s, e).replace(/\n/g, "").replaceAll(KEPT_SPACE, " ");
+        if (!t) continue;
+        const piece: Piece = { text: t, style: b.run.style, width: this.m.width(t, b.run.style) };
+        if (b.run.link) piece.link = b.run.link;
+        if (b.run.separator) piece.separator = true;
+        pieces.push(piece);
+      }
+      const lastPiece = pieces.at(-1);
+      if (!lastPiece) return undefined;
+      const trimmed = lastPiece.text.replace(/\s+$/, "");
+      const trailing = lastPiece.width - this.m.width(trimmed, lastPiece.style);
+      return { pieces, width: sum(pieces.map((x) => x.width)), trailing, required };
+    };
     for (let bk = breaker.nextBreak(); bk; bk = breaker.nextBreak()) {
       // ATS safety: break lines only at whitespace. Text extractors turn a
       // line break into a space (or, after "-", glue the halves as
@@ -496,30 +516,26 @@ class Typesetter {
       if (!bk.required && bk.position < text.length && !/\s$/.test(text.slice(last, bk.position))) {
         continue;
       }
-      const pieces: Piece[] = [];
-      for (const b of bounds) {
-        const s = Math.max(last, b.start);
-        const e = Math.min(bk.position, b.end);
-        if (s >= e) continue;
-        const t = text.slice(s, e).replace(/\n/g, "");
-        if (!t) continue;
-        const piece: Piece = { text: t, style: b.run.style, width: this.m.width(t, b.run.style) };
-        if (b.run.link) piece.link = b.run.link;
-        if (b.run.separator) piece.separator = true;
-        pieces.push(piece);
-      }
+      const from = last;
       last = bk.position;
-      if (!pieces.length) continue;
-      const lastPiece = pieces[pieces.length - 1] as Piece;
-      const trimmed = lastPiece.text.replace(/\s+$/, "");
-      const trailing = lastPiece.width - this.m.width(trimmed, lastPiece.style);
-      const unit: Unit = {
-        pieces,
-        width: sum(pieces.map((x) => x.width)),
-        trailing,
-        required: bk.required,
-      };
-      out.push(...(unit.width - trailing > maxWidth ? this.hardSplit(unit, maxWidth) : [unit]));
+      let units = [unitOf(from, bk.position, bk.required)];
+      // Kept spaces give way before a word is ever split: a long phrase in a
+      // narrow column breaks at them after all.
+      const tooWide = (u: Unit | undefined) => !!u && u.width - u.trailing > maxWidth;
+      if (tooWide(units[0]) && text.slice(from, bk.position).includes(KEPT_SPACE)) {
+        const cuts = [...text.slice(from, bk.position).matchAll(new RegExp(KEPT_SPACE, "g"))].map(
+          (m) => from + m.index + 1,
+        );
+        const starts = [from, ...cuts];
+        units = starts.map((s, i) => {
+          const end = starts[i + 1];
+          return unitOf(s, end ?? bk.position, end === undefined && bk.required);
+        });
+      }
+      for (const unit of units) {
+        if (!unit) continue;
+        out.push(...(tooWide(unit) ? this.hardSplit(unit, maxWidth) : [unit]));
+      }
     }
     return out;
   }

@@ -82,6 +82,12 @@ export const Publications = z.strictObject({
     .min(1)
     .optional()
     .describe("Longer author lists show this many, then 'et al.' (default: all)"),
+  keepTogether: z
+    .number()
+    .int()
+    .min(0)
+    .optional()
+    .describe("Venues and author names up to this many characters are not broken (default 25)"),
   entries: CitationTemplate.optional().describe(
     "Template of the text below each title (style entries), e.g. '[{authors}. ][*{venue}*.]'",
   ),

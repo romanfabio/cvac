@@ -5,6 +5,7 @@ import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
 import { loadBundledFonts } from "../../fonts/src/index.ts";
 import { buildDocx, buildPdf, layout } from "../src/index.ts";
+import { KEPT_SPACE } from "../src/layout/ir.ts";
 import { fixtureOptions, loadFixture } from "./fixtures.ts";
 
 /**
@@ -62,7 +63,7 @@ function expectedRuns(name: string, locale: string, linear = false): string[] {
       .flatMap((p) => [...p.runs, ...(p.aside ?? [])])
       // Separators (" · ") are decoration: the PDF drops them at line breaks.
       .filter((r) => !r.separator)
-      .map((r) => norm(r.text))
+      .map((r) => norm(r.text.replaceAll(KEPT_SPACE, " ")))
       .filter(Boolean)
   );
 }

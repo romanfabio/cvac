@@ -3,15 +3,16 @@ import { type Labels, labelsFor } from "../i18n/labels.ts";
 import type { ImageInfo } from "../images.ts";
 import type { ResolvedContent } from "../resolve/locale.ts";
 import type { FontSpec, ResolvedTheme } from "../theme/resolve.ts";
-import type {
-  Block,
-  BlockRole,
-  Group,
-  LayoutDocument,
-  Paragraph,
-  PhotoBox,
-  Run,
-  TextStyle,
+import {
+  type Block,
+  type BlockRole,
+  type Group,
+  KEPT_SPACE,
+  type LayoutDocument,
+  type Paragraph,
+  type PhotoBox,
+  type Run,
+  type TextStyle,
 } from "./ir.ts";
 import { ownAuthor } from "./ownName.ts";
 import { type FieldPart, fillTemplate, parseTemplate, type TemplateField } from "./template.ts";
@@ -309,7 +310,7 @@ class Builder {
 
   /** Publications, as titled entries or as a numbered reference list. */
   publications(items: Publication[], owner: ResolvedContent["basics"]) {
-    const { style, maxAuthors, ...templates } = this.theme.format.publications;
+    const { style, maxAuthors, keepTogether, ...templates } = this.theme.format.publications;
     const parsed = parseTemplate(templates[style]);
     // Themes are validated when parsed; a bad one built in code shows nothing.
     const nodes = "nodes" in parsed ? parsed.nodes : [];
@@ -334,7 +335,8 @@ class Builder {
       const authors: FieldPart[] = [];
       // Who is who is decided on the full list, before shortening it.
       const shown = names.slice(0, maxAuthors ?? names.length);
-      shown.forEach((name, n) => {
+      shown.forEach((fullName, n) => {
+        const name = keepSpaces(fullName, keepTogether);
         if (n > 0) authors.push({ text: ", " });
         const bold = it.highlightSelf !== false && (marked[n] || n === guess);
         authors.push(bold ? { text: name, bold: true } : { text: name });
@@ -346,7 +348,7 @@ class Builder {
       const values: Record<TemplateField, FieldPart[]> = {
         authors,
         title: value(it.title, titleLink),
-        venue: value(it.venue),
+        venue: value(it.venue && keepSpaces(it.venue, keepTogether)),
         volume: value(it.volume),
         issue: value(it.issue),
         pages: value(it.pages),
@@ -494,6 +496,16 @@ class Builder {
       }
     }
   }
+}
+
+/**
+ * Keep a short value on one line. In a longer one, only keep a single-letter
+ * initial with what follows it ("J. Chem.", "J. Doe").
+ */
+function keepSpaces(text: string, limit: number): string {
+  return [...text].length <= limit
+    ? text.replace(/ /g, KEPT_SPACE)
+    : text.replace(/(?<![\p{L}\p{N}])(\p{Lu}\.) /gu, `$1${KEPT_SPACE}`);
 }
 
 function join(parts: (string | undefined)[], sep = SEP): string | undefined {

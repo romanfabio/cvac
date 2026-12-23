@@ -1,4 +1,10 @@
-import type { Block, LayoutDocument, Paragraph, Run } from "../../layout/ir.ts";
+import {
+  type Block,
+  KEPT_SPACE,
+  type LayoutDocument,
+  type Paragraph,
+  type Run,
+} from "../../layout/ir.ts";
 
 /**
  * Markdown and plain-text renderers. Both read the linear layout (one column
@@ -9,7 +15,7 @@ import type { Block, LayoutDocument, Paragraph, Run } from "../../layout/ir.ts";
  */
 
 /** Paragraph text as one line (a CV text never needs a hard break). */
-const oneLine = (s: string) => s.replace(/\s*\n\s*/g, " ");
+const oneLine = (s: string) => s.replaceAll(KEPT_SPACE, " ").replace(/\s*\n\s*/g, " ");
 
 const blocksOf = (doc: LayoutDocument): (Paragraph | Paragraph[])[] =>
   doc.blocks.map((b: Block) => (b.kind === "group" ? b.blocks : b));

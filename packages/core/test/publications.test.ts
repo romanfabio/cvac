@@ -1,16 +1,19 @@
 import { strFromU8, unzipSync } from "fflate";
+import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
 import { loadBundledFonts } from "../../fonts/src/index.ts";
 import {
   buildDocx,
   buildHtml,
   buildMarkdown,
+  buildPdf,
   buildText,
   layout,
   lint,
   parseContent,
   parseTheme,
 } from "../src/index.ts";
+import { KEPT_SPACE } from "../src/layout/ir.ts";
 import { ownAuthor } from "../src/layout/ownName.ts";
 import { fillTemplate, parseTemplate } from "../src/layout/template.ts";
 import { resolveTheme } from "../src/theme/resolve.ts";
@@ -191,7 +194,7 @@ describe("publications section", () => {
       .filter((p) => p.role === "item-subtitle")
       .flatMap((p) => p.runs)
       .filter((r) => r.style.weight >= 600)
-      .map((r) => r.text);
+      .map((r) => r.text.replaceAll(KEPT_SPACE, " "));
     // A marked author settles it: `Cy Lee` is not taken for you by surname.
     expect(bold).toEqual(["Ann Lee", "AL"]);
   });
@@ -204,9 +207,9 @@ describe("publications section", () => {
     const runs = layout(off).layout?.blocks.flatMap((b) =>
       b.kind === "group" ? b.blocks.filter((p) => p.role === "item-subtitle") : [],
     );
-    expect(runs?.flatMap((p) => p.runs).map((r) => [r.text, r.style.weight])).toEqual([
-      ["Ann Lee, AL.", 400],
-    ]);
+    expect(
+      runs?.flatMap((p) => p.runs).map((r) => [r.text.replaceAll(KEPT_SPACE, " "), r.style.weight]),
+    ).toEqual([["Ann Lee, AL.", 400]]);
   });
 
   it("shortens author lists longer than maxAuthors", () => {
@@ -219,6 +222,59 @@ describe("publications section", () => {
     expect(authors(1)).toContain("\nBo Chu et al.\n");
     expect(authors(2)).toContain("\nBo Chu, Ann Lee, et al.\n");
     expect(authors(3)).toContain("\nBo Chu, Ann Lee, Cy Roe.\n");
+  });
+
+  it("keeps short venues whole and initials with their word", async () => {
+    const c = cv(`  - type: publications
+    items:
+      - { title: T, authors: [J. Q. Doe], venue: J. Chem. Phys. }
+      - { title: U, venue: J. Extremely Long Invented Proceedings }
+`);
+    const venues = (keepTogether?: number) =>
+      (
+        layout(c, {
+          theme: {
+            format: { publications: keepTogether === undefined ? {} : { keepTogether } },
+          },
+        }).layout?.blocks.flatMap((b) => (b.kind === "group" ? b.blocks : [b])) ?? []
+      )
+        .flatMap((p) => p.runs)
+        .map((r) => r.text.replaceAll(KEPT_SPACE, "~"))
+        .filter((s) => s.startsWith("J."));
+    expect(venues()).toEqual([
+      "J.~Q.~Doe. ",
+      "J.~Chem.~Phys.",
+      "J.~Extremely Long Invented Proceedings",
+    ]);
+    expect(venues(0)).toEqual([
+      "J.~Q.~Doe. ",
+      "J.~Chem. Phys.",
+      "J.~Extremely Long Invented Proceedings",
+    ]);
+    // No format shows the marker.
+    expect(buildText(c).text).toContain("J. Chem. Phys.");
+    expect(buildMarkdown(c).text).not.toContain(KEPT_SPACE);
+    expect(buildHtml(c, { fonts }).text).toContain("J.\u00a0Chem.\u00a0Phys.");
+  });
+
+  it("breaks a kept phrase at its spaces, not inside words, in a narrow column", async () => {
+    const venue = "Proceedings of the Imaginary Symposium on Entirely Invented Results";
+    const c = cv(`  - type: publications
+    items:
+      - { title: T, venue: ${venue} }
+`);
+    const r = await buildPdf(c, {
+      fonts,
+      theme: {
+        extends: "sidebar",
+        layout: { sidebar: ["publications"] },
+        format: { publications: { keepTogether: 200 } },
+      },
+    });
+    const doc = await getDocument({ data: (r.pdf as Uint8Array).slice() }).promise;
+    const items = (await (await doc.getPage(1)).getTextContent()).items;
+    const lines = items.map((it) => ("str" in it ? it.str.trim() : "")).join(" ");
+    expect(lines.replace(/\s+/g, " ")).toContain(venue);
   });
 
   it("numbers each section from 1 in numbered style", () => {

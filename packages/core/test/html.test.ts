@@ -5,6 +5,7 @@ import { create as openFont } from "fontkit";
 import { describe, expect, it } from "vitest";
 import { loadBundledFonts } from "../../fonts/src/index.ts";
 import { buildHtml, layout, parseContent, selectFace } from "../src/index.ts";
+import { KEPT_SPACE } from "../src/layout/ir.ts";
 import { subsetFont } from "../src/render/html/subset.ts";
 import { FIXTURES, fixtureOptions, loadFixture } from "./fixtures.ts";
 
@@ -97,7 +98,7 @@ describe("HTML text", () => {
       const runs = l.blocks
         .flatMap((b) => (b.kind === "group" ? b.blocks : [b]))
         .flatMap((p) => [...p.runs, ...(p.aside ?? [])])
-        .map((r) => norm(r.text))
+        .map((r) => norm(r.text.replaceAll(KEPT_SPACE, " ")))
         .filter(Boolean);
       const text = norm(pageText(build(name, locale)));
       let pos = 0;

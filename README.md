@@ -178,6 +178,7 @@ Each style has a template you can change, and one theme can set both. These are 
 format:
   publications:
     style: entries      # or numbered
+    # keepTogether: 25  # venues and author names up to this many characters are not broken
     # maxAuthors: 6     # longer author lists show this many, then "et al." (default: all)
     entries: "[{authors}. ][*{venue}*[ {volume}({issue})| {volume}| ({issue})][, {pages}].][ {status}.][ {doi}]"
     numbered: "[{authors}. ][“{title}”][. *{venue}*[ {volume}({issue})| {volume}| ({issue})][, {pages}]][ ({year})].[ {status}.][ {doi}]"
@@ -185,6 +186,7 @@ format:
 
 - **Placeholders:** `{authors}`, `{title}`, `{venue}`, `{volume}`, `{issue}`, `{pages}`, `{date}` (as `format.date`), `{year}`, `{status}`, `{doi}`, `{url}`.
 - **Optional parts:** `[...]` is left out when a placeholder directly inside it has no value.
+- **Line breaks:** a venue or author name of up to `keepTogether` characters stays on one line. Longer ones may wrap, but never right after a single-letter initial (`J. Chem.`). `0` keeps only the initials rule.
 - **Alternatives:** `[a|b]` is the first of the two that is not left out.
 - **Emphasis:** `*italic*` and `**bold**`.
 - **Literal characters:** put a backslash before `[ ] { } * |`. In double-quoted YAML, write it twice (`"\\["`).

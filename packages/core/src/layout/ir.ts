@@ -19,6 +19,14 @@ export interface TextStyle {
   color: string;
 }
 
+/**
+ * In run text: a space where the line may not break (inside a venue or an
+ * author's name). A private-use character, so that it cannot be confused with
+ * a no-break space the CV's author typed. Every renderer replaces it: the PDF
+ * and the text formats with a space, DOCX and HTML with a no-break space.
+ */
+export const KEPT_SPACE = "\uE000";
+
 export interface Run {
   text: string;
   style: TextStyle;
