@@ -429,7 +429,20 @@ function* texts(node: unknown, path: Path): Generator<[string, Path]> {
   }
   if (node && typeof node === "object") {
     for (const [k, v] of Object.entries(node)) {
-      if (["type", "id", "tags", "start", "end", "date", "photo", "$schema", "version"].includes(k))
+      if (
+        [
+          "type",
+          "id",
+          "tags",
+          "start",
+          "end",
+          "date",
+          "photo",
+          "$schema",
+          "version",
+          "authorNames",
+        ].includes(k)
+      )
         continue;
       if (path.length === 0 && k === "meta") continue;
       yield* texts(v, [...path, k]);

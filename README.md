@@ -153,7 +153,17 @@ error[unknown-property]: Unknown property 'emial' at 'basics'
         doi: 10.1000/xyz123      # the bare DOI, without https://doi.org/
 ```
 
-Only `title` is required. Your own name is bold in the author list: an author equal to `basics.name`, or one marked `self: true`. `title`, `venue` and `status` can be written per language.
+Only `title` is required. `title`, `venue` and `status` can be written per language.
+
+Your own name is bold in the author list. An author marked `self: true` is always bold. Without such a mark in the list, cvac looks for you, trying in this order:
+
+1. each of `basics.authorNames`, if you set it (e.g. `[J. Doe, "Doe, J."]`), as the whole author name;
+2. `basics.name`, as the whole author name;
+3. each word of `basics.name`, last one first (for `Jane Doe`: `Doe`, then `Jane`), as a word of an author's name. Initials are skipped.
+
+The first of these that matches any author decides. If it matches exactly one, that author is bold; if it matches several, none is.
+
+If the wrong name is bold, or you want none, set `highlightSelf: false` on that publication. It also overrides `self: true`.
 
 The theme picks one of two styles (the built-in `academic` theme uses `numbered`):
 

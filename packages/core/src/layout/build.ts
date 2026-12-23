@@ -13,6 +13,7 @@ import type {
   Run,
   TextStyle,
 } from "./ir.ts";
+import { ownAuthor } from "./ownName.ts";
 import { type FieldPart, fillTemplate, parseTemplate, type TemplateField } from "./template.ts";
 
 type Section = ResolvedContent["sections"][number];
@@ -55,7 +56,7 @@ export function buildLayout(
   }
   for (const s of content.sections) {
     b.region = regionOf(s.id ?? s.type);
-    b.section(s, basics.name);
+    b.section(s, basics);
   }
 
   const reading = [...b.buckets.header, ...b.buckets.main, ...b.buckets.sidebar];
@@ -307,7 +308,7 @@ class Builder {
   }
 
   /** Publications, as titled entries or as a numbered reference list. */
-  publications(items: Publication[], ownName: string) {
+  publications(items: Publication[], owner: ResolvedContent["basics"]) {
     const { style, ...templates } = this.theme.format.publications;
     const parsed = parseTemplate(templates[style]);
     // Themes are validated when parsed; a bad one built in code shows nothing.
@@ -325,13 +326,17 @@ class Builder {
       const date = it.date ? formatDate(it.date, fmt, this.labels) : undefined;
       const value = (text: string | undefined, link?: string): FieldPart[] =>
         text ? [link ? { text, link } : { text }] : [];
+      const listed = it.authors ?? [];
+      const names = listed.map((a) => (typeof a === "string" ? a : a.name));
+      // An explicit `self: true` settles it: no guessing next to it.
+      const marked = listed.map((a) => typeof a !== "string" && a.self === true);
+      const guess = marked.includes(true) ? -1 : ownAuthor(names, owner.name, owner.authorNames);
       const authors: FieldPart[] = [];
-      for (const a of it.authors ?? []) {
-        const name = typeof a === "string" ? a : a.name;
-        const self = name === ownName || (typeof a !== "string" && a.self === true);
-        if (authors.length) authors.push({ text: ", " });
-        authors.push(self ? { text: name, bold: true } : { text: name });
-      }
+      names.forEach((name, n) => {
+        if (n > 0) authors.push({ text: ", " });
+        const bold = it.highlightSelf !== false && (marked[n] || n === guess);
+        authors.push(bold ? { text: name, bold: true } : { text: name });
+      });
       const values: Record<TemplateField, FieldPart[]> = {
         authors,
         title: value(it.title, titleLink),
@@ -377,7 +382,7 @@ class Builder {
     });
   }
 
-  section(s: Section, ownName: string) {
+  section(s: Section, owner: ResolvedContent["basics"]) {
     const L = this.labels;
     const fmt = this.theme.format.date;
     const range = (start?: string, end?: string) => formatRange(start, end, fmt, L);
@@ -440,7 +445,7 @@ class Builder {
         });
         return;
       case "publications":
-        this.publications(s.items, ownName);
+        this.publications(s.items, owner);
         return;
       case "custom":
         s.items.forEach((it, i) => {

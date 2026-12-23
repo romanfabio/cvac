@@ -273,6 +273,14 @@
           "type": "string",
           "minLength": 1
         },
+        "authorNames": {
+          "description": "How you appear in author lists, e.g. 'J. Doe'; tried before your name",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
         "title": {
           "description": "Headline, e.g. 'Senior Software Engineer'",
           "anyOf": [
@@ -1637,6 +1645,10 @@
                     "url": {
                       "type": "string",
                       "format": "uri"
+                    },
+                    "highlightSelf": {
+                      "description": "false: print no author of this publication in bold",
+                      "type": "boolean"
                     }
                   },
                   "required": [

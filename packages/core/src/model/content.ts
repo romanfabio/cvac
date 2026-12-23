@@ -21,6 +21,10 @@ export const Profile = z.strictObject({
 export const Basics = z
   .strictObject({
     name: z.string().min(1),
+    authorNames: z
+      .array(z.string().min(1))
+      .optional()
+      .describe("How you appear in author lists, e.g. 'J. Doe'; tried before your name"),
     title: LocalizedText.optional().describe("Headline, e.g. 'Senior Software Engineer'"),
     email: z.email().optional(),
     phone: z.string().min(1).optional(),
@@ -139,6 +143,10 @@ export const PublicationItem = z.strictObject({
     )
     .optional(),
   url: Url.optional(),
+  highlightSelf: z
+    .boolean()
+    .optional()
+    .describe("false: print no author of this publication in bold"),
 });
 
 export const CustomItem = z.strictObject({

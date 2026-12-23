@@ -10,6 +10,7 @@ import {
   parseContent,
   parseTheme,
 } from "../src/index.ts";
+import { ownAuthor } from "../src/layout/ownName.ts";
 import { fillTemplate, parseTemplate } from "../src/layout/template.ts";
 import { resolveTheme } from "../src/theme/resolve.ts";
 
@@ -66,6 +67,35 @@ describe("citation templates", () => {
   });
 });
 
+describe("own name in an author list", () => {
+  const find = (authors: string[], aliases?: string[], name = "Jane Mary Doe") =>
+    authors[ownAuthor(authors, name, aliases)];
+
+  it("takes explicit names in order, then the full name, then its parts", () => {
+    const all = ["J. Doe", "JMD", "Jane Mary Doe"];
+    expect(find(all, ["JMD", "J. Doe"])).toBe("JMD");
+    expect(find(all, ["Nobody"])).toBe("Jane Mary Doe");
+    expect(find(["Bo Chu", "Doe, J."])).toBe("Doe, J.");
+    expect(find(["J.Doe", "Bo Chu"])).toBe("J.Doe");
+  });
+
+  it("tries the last part first", () => {
+    expect(find(["Jane Roe", "J. Doe"])).toBe("J. Doe");
+    expect(find(["Mary Roe", "Jane Chu"])).toBe("Mary Roe");
+  });
+
+  it("marks nobody once the first matching alias is ambiguous", () => {
+    expect(find(["J. Doe", "K. Doe", "Jane"])).toBeUndefined();
+    expect(find(["JD", "JD", "Jane Mary Doe"], ["JD"])).toBeUndefined();
+    expect(find(["Jane Mary Doe", "Jane Mary Doe"])).toBeUndefined();
+  });
+
+  it("matches whole words only, and no lone initial", () => {
+    expect(find(["Doeman", "Bo Chu"])).toBeUndefined();
+    expect(find(["F. Chu"], undefined, "Jane F. Doe")).toBeUndefined();
+  });
+});
+
 const cv = (sections: string) => {
   const r = parseContent(`basics: { name: Ann Lee, email: a@example.com }\nsections:\n${sections}`);
   if (!r.value) throw new Error(JSON.stringify(r.diagnostics));
@@ -73,8 +103,8 @@ const cv = (sections: string) => {
 };
 const two = cv(`  - type: publications
     items:
-      - { title: One, authors: [Ann Lee, { name: A. Lee, self: true }, Bo Chu], doi: 10.5555/x }
-      - { title: Two }
+      - { title: One, authors: [Ann Lee, Bo Chu], doi: 10.5555/x }
+      - { title: Two, authors: [Cy Lee, { name: AL, self: true }] }
   - type: publications
     id: talks
     title: Selected publications
@@ -95,7 +125,21 @@ describe("publications section", () => {
       .flatMap((p) => p.runs)
       .filter((r) => r.style.weight >= 600)
       .map((r) => r.text);
-    expect(bold).toEqual(["Ann Lee", "A. Lee"]);
+    // A marked author settles it: `Cy Lee` is not taken for you by surname.
+    expect(bold).toEqual(["Ann Lee", "AL"]);
+  });
+
+  it("highlights nobody in a publication that opts out", () => {
+    const off = cv(`  - type: publications
+    items:
+      - { title: T, authors: [Ann Lee, { name: AL, self: true }], highlightSelf: false }
+`);
+    const runs = layout(off).layout?.blocks.flatMap((b) =>
+      b.kind === "group" ? b.blocks.filter((p) => p.role === "item-subtitle") : [],
+    );
+    expect(runs?.flatMap((p) => p.runs).map((r) => [r.text, r.style.weight])).toEqual([
+      ["Ann Lee, AL.", 400],
+    ]);
   });
 
   it("numbers each section from 1 in numbered style", () => {
@@ -105,9 +149,9 @@ describe("publications section", () => {
 
   it("writes the numbers in every linear format", () => {
     const opts = { theme: numbered };
-    expect(buildMarkdown(two, opts).text).toContain("1. **Ann Lee**, **A. Lee**, Bo Chu. [One]");
-    expect(buildMarkdown(two, opts).text).toContain("\n2. Two.\n");
-    expect(buildText(two, opts).text).toContain("[2] Two.");
+    expect(buildMarkdown(two, opts).text).toContain("1. **Ann Lee**, Bo Chu. [One]");
+    expect(buildMarkdown(two, opts).text).toContain("\n2. Cy Lee, **AL**. Two.\n");
+    expect(buildText(two, opts).text).toContain("[2] Cy Lee, AL. Two.");
     const fonts = loadBundledFonts();
     expect(buildHtml(two, { ...opts, fonts }).text).toContain('list-style-type:"[2] "');
   });
