@@ -76,6 +76,12 @@ export const Publications = z.strictObject({
     .enum(["entries", "numbered"])
     .optional()
     .describe("Titled entries (default), or a numbered reference list"),
+  maxAuthors: z
+    .number()
+    .int()
+    .min(1)
+    .optional()
+    .describe("Longer author lists show this many, then 'et al.' (default: all)"),
   entries: CitationTemplate.optional().describe(
     "Template of the text below each title (style entries), e.g. '[{authors}. ][*{venue}*.]'",
   ),

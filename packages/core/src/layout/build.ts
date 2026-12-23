@@ -309,7 +309,7 @@ class Builder {
 
   /** Publications, as titled entries or as a numbered reference list. */
   publications(items: Publication[], owner: ResolvedContent["basics"]) {
-    const { style, ...templates } = this.theme.format.publications;
+    const { style, maxAuthors, ...templates } = this.theme.format.publications;
     const parsed = parseTemplate(templates[style]);
     // Themes are validated when parsed; a bad one built in code shows nothing.
     const nodes = "nodes" in parsed ? parsed.nodes : [];
@@ -332,11 +332,17 @@ class Builder {
       const marked = listed.map((a) => typeof a !== "string" && a.self === true);
       const guess = marked.includes(true) ? -1 : ownAuthor(names, owner.name, owner.authorNames);
       const authors: FieldPart[] = [];
-      names.forEach((name, n) => {
+      // Who is who is decided on the full list, before shortening it.
+      const shown = names.slice(0, maxAuthors ?? names.length);
+      shown.forEach((name, n) => {
         if (n > 0) authors.push({ text: ", " });
         const bold = it.highlightSelf !== false && (marked[n] || n === guess);
         authors.push(bold ? { text: name, bold: true } : { text: name });
       });
+      if (shown.length < names.length) {
+        // "Doe et al.", but "Doe, Roe, et al."
+        authors.push({ text: `${shown.length > 1 ? "," : ""} ${this.labels.etAl}` });
+      }
       const values: Record<TemplateField, FieldPart[]> = {
         authors,
         title: value(it.title, titleLink),

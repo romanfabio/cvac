@@ -16,6 +16,8 @@ export interface Labels {
     string
   >;
   present: string;
+  /** Ends a shortened author list. */
+  etAl: string;
   /** Abbreviated month names, January first. */
   monthsShort: readonly string[];
   monthsLong: readonly string[];
@@ -34,6 +36,7 @@ const en: Labels = {
     publications: "Publications",
   },
   present: "Present",
+  etAl: "et al.",
   monthsShort: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
   monthsLong: [
     "January",
@@ -64,6 +67,7 @@ const it: Labels = {
     publications: "Pubblicazioni",
   },
   present: "Presente",
+  etAl: "et al.",
   monthsShort: ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"],
   monthsLong: [
     "gennaio",
@@ -98,6 +102,7 @@ const de: Labels = {
     publications: "Publikationen",
   },
   present: "heute",
+  etAl: "et al.",
   monthsShort: [
     "Jan.",
     "Feb.",
@@ -141,6 +146,7 @@ const es: Labels = {
     publications: "Publicaciones",
   },
   present: "Actualidad",
+  etAl: "et al.",
   monthsShort: [
     "ene.",
     "feb.",
@@ -184,6 +190,7 @@ const fr: Labels = {
     publications: "Publications",
   },
   present: "Aujourd'hui",
+  etAl: "et al.",
   monthsShort: [
     "janv.",
     "févr.",
@@ -227,6 +234,7 @@ const nl: Labels = {
     publications: "Publicaties",
   },
   present: "heden",
+  etAl: "et al.",
   monthsShort: [
     "jan.",
     "feb.",
@@ -270,6 +278,7 @@ const pt: Labels = {
     publications: "Publicações",
   },
   present: "Atual",
+  etAl: "et al.",
   monthsShort: [
     "jan.",
     "fev.",

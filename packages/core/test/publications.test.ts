@@ -142,6 +142,18 @@ describe("publications section", () => {
     ]);
   });
 
+  it("shortens author lists longer than maxAuthors", () => {
+    const long = cv(`  - type: publications
+    items:
+      - { title: T, authors: [Bo Chu, Ann Lee, Cy Roe] }
+`);
+    const authors = (maxAuthors: number) =>
+      buildText(long, { theme: { format: { publications: { maxAuthors } } } }).text;
+    expect(authors(1)).toContain("\nBo Chu et al.\n");
+    expect(authors(2)).toContain("\nBo Chu, Ann Lee, et al.\n");
+    expect(authors(3)).toContain("\nBo Chu, Ann Lee, Cy Roe.\n");
+  });
+
   it("numbers each section from 1 in numbered style", () => {
     expect(paragraphs(numbered).flatMap((p) => p.bullet ?? [])).toEqual(["[1]", "[2]", "[1]"]);
     expect(paragraphs().some((p) => p.role === "reference")).toBe(false);

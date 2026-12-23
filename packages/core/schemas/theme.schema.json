@@ -508,6 +508,12 @@
                 "numbered"
               ]
             },
+            "maxAuthors": {
+              "description": "Longer author lists show this many, then 'et al.' (default: all)",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
             "entries": {
               "description": "Template of the text below each title (style entries), e.g. '[{authors}. ][*{venue}*.]'",
               "type": "string"

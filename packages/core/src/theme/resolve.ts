@@ -17,7 +17,13 @@ export interface ResolvedTheme {
   spacing: { section: number; item: number; line: number };
   format: {
     date: DateStyle;
-    publications: { style: "entries" | "numbered"; entries: string; numbered: string };
+    publications: {
+      style: "entries" | "numbered";
+      entries: string;
+      numbered: string;
+      /** Authors listed before "et al."; all when absent. */
+      maxAuthors?: number;
+    };
   };
   header: { align: "left" | "center"; nameColor: "text" | "accent" };
   headings: { rule: "underline" | "bar" | "none"; case: "normal" | "upper" };
@@ -469,6 +475,9 @@ export function resolveTheme(theme?: Theme): { theme: ResolvedTheme; diagnostics
           style: t.format?.publications?.style ?? d.format.publications.style,
           entries: t.format?.publications?.entries ?? d.format.publications.entries,
           numbered: t.format?.publications?.numbered ?? d.format.publications.numbered,
+          ...(t.format?.publications?.maxAuthors
+            ? { maxAuthors: t.format.publications.maxAuthors }
+            : {}),
         },
       },
       header: { align: t.header?.align ?? "left", nameColor: t.header?.nameColor ?? "text" },

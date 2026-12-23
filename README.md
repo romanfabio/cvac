@@ -165,6 +165,8 @@ The first of these that matches any author decides. If it matches exactly one, t
 
 If the wrong name is bold, or you want none, set `highlightSelf: false` on that publication. It also overrides `self: true`.
 
+With `maxAuthors`, only the first authors are listed, so your name is left out if it comes after them.
+
 The theme picks one of two styles (the built-in `academic` theme uses `numbered`):
 
 - `entries` (default): the title with its date, like other sections, and a line of details below.
@@ -176,6 +178,7 @@ Each style has a template you can change, and one theme can set both. These are 
 format:
   publications:
     style: entries      # or numbered
+    # maxAuthors: 6     # longer author lists show this many, then "et al." (default: all)
     entries: "[{authors}. ][*{venue}*[ {volume}][({issue})][, {pages}].][ {status}.][ {doi}]"
     numbered: "[{authors}. ]{title}.[ *{venue}*[ {volume}][({issue})][, {pages}].][ {date}.][ {status}.][ {doi}]"
 ```
