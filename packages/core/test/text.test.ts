@@ -22,6 +22,10 @@ const CASES: [string, string][] = [
   ["variants:backend", "en"],
   ["multilingual", "fr"],
   ["basic+minimal", "en"],
+  ["publications", "en"],
+  ["publications+academic", "en"],
+  ["publications+cite-entries", "en"],
+  ["publications+cite-numbered", "en"],
 ];
 
 const fileName = (name: string, locale: string, ext: string) =>
@@ -65,7 +69,7 @@ describe("golden Markdown and text", () => {
 function unMarkdown(md: string): string {
   return md
     .replace(/\\\n/g, "\n")
-    .replace(/^#{1,3} |^- /gm, "")
+    .replace(/^#{1,3} |^- |^\d+\. |^ {3}/gm, "")
     .replace(/(?<!\\)\[((?:\\.|[^\]\\])*)\]\((?:<[^>]*>|[^)\s]*)\)/g, "$1")
     .replace(/(?<!\\)\*/g, "")
     .replace(/\\(.)/g, "$1")

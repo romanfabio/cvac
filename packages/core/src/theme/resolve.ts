@@ -15,7 +15,10 @@ export interface ResolvedTheme {
   fonts: Record<"body" | "heading" | "name", FontSpec>;
   colors: { text: string; muted: string; accent: string; sidebarBackground?: string };
   spacing: { section: number; item: number; line: number };
-  format: { date: DateStyle };
+  format: {
+    date: DateStyle;
+    publications: { style: "entries" | "numbered"; entries: string; numbered: string };
+  };
   header: { align: "left" | "center"; nameColor: "text" | "accent" };
   headings: { rule: "underline" | "bar" | "none"; case: "normal" | "upper" };
 }
@@ -67,7 +70,15 @@ export const defaultTheme = {
     colors: { text: "#1a1a1a", muted: "#555555", accent: "#1f4e79" },
     spacing: { section: "12pt", item: "7pt", line: 1.25 },
   },
-  format: { date: "MMM YYYY" },
+  format: {
+    date: "MMM YYYY",
+    publications: {
+      style: "entries",
+      entries: "[{authors}. ][*{venue}*[ {volume}][({issue})][, {pages}].][ {status}.][ {doi}]",
+      numbered:
+        "[{authors}. ]{title}.[ *{venue}*[ {volume}][({issue})][, {pages}].][ {date}.][ {status}.][ {doi}]",
+    },
+  },
 } as const satisfies Theme;
 
 /**
@@ -207,6 +218,7 @@ export const academicTheme = {
     colors: { text: "#1a1a1a", muted: "#4d4d4d", accent: "#1a1a1a" },
     spacing: { section: "10pt", item: "5pt", line: 1.2 },
   },
+  format: { publications: { style: "numbered" } },
 } as const satisfies Theme;
 
 /**
@@ -451,7 +463,14 @@ export function resolveTheme(theme?: Theme): { theme: ResolvedTheme; diagnostics
         item: toPoints(t.tokens?.spacing?.item ?? d.tokens.spacing.item),
         line: t.tokens?.spacing?.line ?? d.tokens.spacing.line,
       },
-      format: { date: t.format?.date ?? d.format.date },
+      format: {
+        date: t.format?.date ?? d.format.date,
+        publications: {
+          style: t.format?.publications?.style ?? d.format.publications.style,
+          entries: t.format?.publications?.entries ?? d.format.publications.entries,
+          numbered: t.format?.publications?.numbered ?? d.format.publications.numbered,
+        },
+      },
       header: { align: t.header?.align ?? "left", nameColor: t.header?.nameColor ?? "text" },
       headings: { rule: t.headings?.rule ?? "underline", case: t.headings?.case ?? "normal" },
     },

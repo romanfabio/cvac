@@ -53,7 +53,20 @@ const mdRuns = (runs: Run[], styled = true) => runs.map((r) => mdRun(r, styled))
 /** Render a layout as Markdown (CommonMark, with GFM-safe escaping). */
 export function renderMarkdown(doc: LayoutDocument): string {
   const chunks: string[] = [];
+  let refs: string[] = [];
+  const flushRefs = () => {
+    if (refs.length) chunks.push(refs.join("\n"));
+    refs = [];
+  };
   for (const b of blocksOf(doc)) {
+    if (!Array.isArray(b) && b.role === "reference") {
+      const line = mdRuns(b.runs);
+      // Further lines of a reference stay inside its list item.
+      if (b.number === undefined) refs.push(`${refs.pop()}\\\n   ${mdLineStart(line)}`);
+      else refs.push(`${b.number}. ${mdLineStart(line)}`);
+      continue;
+    }
+    flushRefs();
     if (!Array.isArray(b)) {
       chunks.push(mdBlock(b));
       continue;
@@ -89,6 +102,7 @@ export function renderMarkdown(doc: LayoutDocument): string {
     }
     flush();
   }
+  flushRefs();
   return finish(chunks);
 }
 
@@ -113,16 +127,31 @@ function mdBlock(p: Paragraph): string {
 
 // --- Plain text -------------------------------------------------------------
 
-/** Run text, plus the address of a link whose text does not already show it. */
-function txtRun(r: Run): string {
+const bare = (s: string) => s.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+
+/**
+ * Run text, plus the address of a link whose text does not already show it.
+ * `shown` holds addresses printed elsewhere in the same entry (a title linked
+ * to the DOI that is printed below it).
+ */
+function txtRun(r: Run, shown: Set<string>): string {
   const text = oneLine(r.text);
   const link = r.link;
   if (!link || /^(mailto|tel):/i.test(link)) return text;
-  const bare = (s: string) => s.replace(/^https?:\/\//i, "").replace(/\/$/, "");
-  return bare(link) === bare(text.trim()) ? text : `${text} (${link})`;
+  const address = bare(link);
+  return address === bare(text.trim()) || shown.has(address) ? text : `${text} (${link})`;
 }
 
-const txtRuns = (runs: Run[]) => runs.map(txtRun).join("");
+/** Links printed as their own address. */
+const printedLinks = (paragraphs: Paragraph[]) =>
+  new Set(
+    paragraphs
+      .flatMap((p) => p.runs)
+      .flatMap((r) => (r.link && bare(r.link) === bare(r.text.trim()) ? [bare(r.link)] : [])),
+  );
+
+const txtRuns = (runs: Run[], shown = new Set<string>()) =>
+  runs.map((r) => txtRun(r, shown)).join("");
 
 /** Render a layout as plain text: headings underlined, highlights as `- ` lines. */
 export function renderText(doc: LayoutDocument): string {
@@ -139,10 +168,11 @@ export function renderText(doc: LayoutDocument): string {
     }
     if (Array.isArray(b)) {
       // One CV entry, as a block of lines.
+      const shown = printedLinks(b);
       chunks.push(
         b
           .flatMap((p) => {
-            const line = txtRuns(p.runs);
+            const line = txtRuns(p.runs, shown);
             if (p.role === "bullet") return [`- ${line}`];
             return p.aside?.length ? [line, txtRuns(p.aside)] : [line];
           })
@@ -151,6 +181,10 @@ export function renderText(doc: LayoutDocument): string {
     } else if (b.role === "heading") {
       const text = txtRuns(b.runs);
       chunks.push(`${text}\n${"-".repeat([...text].length)}`);
+    } else if (b.role === "reference") {
+      const line = txtRuns(b.runs, printedLinks([b]));
+      if (b.number === undefined) chunks.push(`${chunks.pop()}\n    ${line}`);
+      else chunks.push(`[${b.number}] ${line}`);
     } else {
       chunks.push(b.role === "bullet" ? `- ${txtRuns(b.runs)}` : txtRuns(b.runs));
     }

@@ -113,6 +113,7 @@ Section types and their item fields:
 | `languages` | `language`, `fluency` |
 | `projects` | `name`, `description`, `url`, `start`, `end`, `highlights`, `keywords` |
 | `certifications` | `name`, `issuer`, `date`, `url` |
+| `publications` | `title`, `authors`, `venue`, `volume`, `issue`, `pages`, `date`, `status`, `doi`, `url` ([more](#publications)) |
 | `custom` | `title`, `subtitle`, `date` or `start`/`end`, `description`, `url`, `highlights` (the section itself needs a `title`) |
 
 Every section can also have:
@@ -135,6 +136,46 @@ error[unknown-property]: Unknown property 'emial' at 'basics'
 ```
 
 [`fixtures/basic/cv.yaml`](fixtures/basic/cv.yaml) is a complete example.
+
+### Publications
+
+```yaml
+  - type: publications
+    items:
+      - title: A study of something
+        authors: [Jane Doe, John Roe, { name: J. Doe, self: true }]
+        venue: Journal of Examples
+        volume: 12
+        issue: 3
+        pages: 45-67
+        date: 2024-05
+        status: In press
+        doi: 10.1000/xyz123      # the bare DOI, without https://doi.org/
+```
+
+Only `title` is required. Your own name is bold in the author list: an author equal to `basics.name`, or one marked `self: true`. `title`, `venue` and `status` can be written per language.
+
+The theme picks one of two styles (the built-in `academic` theme uses `numbered`):
+
+- `entries` (default): the title with its date, like other sections, and a line of details below.
+- `numbered`: a reference list, `[1]`, `[2]`, …, starting at 1 in each section. Markdown writes it as `1.`, `2.`.
+
+Each style has a template you can change, and one theme can set both. These are the defaults:
+
+```yaml
+format:
+  publications:
+    style: entries      # or numbered
+    entries: "[{authors}. ][*{venue}*[ {volume}][({issue})][, {pages}].][ {status}.][ {doi}]"
+    numbered: "[{authors}. ]{title}.[ *{venue}*[ {volume}][({issue})][, {pages}].][ {date}.][ {status}.][ {doi}]"
+```
+
+- **Placeholders:** `{authors}`, `{title}`, `{venue}`, `{volume}`, `{issue}`, `{pages}`, `{date}` (as `format.date`), `{year}`, `{status}`, `{doi}`, `{url}`.
+- **Optional parts:** `[...]` is left out when a placeholder directly inside it has no value.
+- **Emphasis:** `*italic*` and `**bold**`.
+- **Literal characters:** put a backslash before `[ ] { } *`. In double-quoted YAML, write it twice (`"\\["`).
+- A full stop is not repeated after a value that already ends in `.`, `?` or `!`.
+- `\n` in a double-quoted template starts a new line.
 
 ## Languages
 
@@ -216,7 +257,7 @@ Ten themes are built in. Use one as is with a one-line `theme.yaml` (`extends: c
 | `compact` | Like `default` with smaller type and tighter spacing, to keep a long CV on fewer pages |
 | `minimal` | Black on white, no rules or color, small capitalized headings and generous whitespace |
 | `classic` | Source Serif 4, a centered header, capitalized headings over a rule, near-black |
-| `academic` | All serif and dense, for long CVs with publications, projects and teaching |
+| `academic` | All serif and dense, for long CVs with publications, projects and teaching; publications are numbered |
 | `executive` | A navy serif name and headings over a sans-serif body, full month names |
 | `modern` | A large name in teal, capitalized headings marked with a teal bar |
 | `sidebar` | Two columns: summary, skills, languages and certifications in a tinted left column |
@@ -247,6 +288,7 @@ tokens:
   spacing: { section: 12pt, item: 7pt, line: 1.25 }
 format:
   date: MMM YYYY          # or MMMM YYYY, MM/YYYY, YYYY
+  publications: { style: numbered }   # see Publications above
 ```
 
 - **Lengths** are points (`10`) or `pt`, `mm`, `cm` or `in` values.

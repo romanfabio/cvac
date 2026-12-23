@@ -40,7 +40,8 @@ export type BlockRole =
   | "item-title"
   | "item-subtitle"
   | "body"
-  | "bullet";
+  | "bullet"
+  | "reference";
 
 export interface Paragraph {
   kind: "paragraph";
@@ -52,7 +53,12 @@ export interface Paragraph {
   aside?: Run[];
   /** Left indent in points (bullets hang inside the indent). */
   indent: number;
+  /** Marker hanging left of the first line: a bullet, or `[3]`. */
   bullet?: string;
+  /** Style of the marker (default: the first run's). */
+  markerStyle?: TextStyle;
+  /** Position in a numbered list (role `reference`, first line of an item). */
+  number?: number;
   /** Points. */
   spaceBefore: number;
   spaceAfter: number;

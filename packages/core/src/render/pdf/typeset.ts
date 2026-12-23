@@ -390,7 +390,7 @@ class Typesetter {
       }
 
       if (i === 0 && p.bullet) {
-        const st = p.runs[0]?.style;
+        const st = p.markerStyle ?? p.runs[0]?.style;
         if (st) {
           const w = this.m.width(p.bullet, st);
           this.text(x - w - BULLET_GAP, baseline, p.bullet, st, p.role);

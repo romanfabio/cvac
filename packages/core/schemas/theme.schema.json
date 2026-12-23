@@ -496,6 +496,28 @@
             "MM/YYYY",
             "YYYY"
           ]
+        },
+        "publications": {
+          "type": "object",
+          "properties": {
+            "style": {
+              "description": "Titled entries (default), or a numbered reference list",
+              "type": "string",
+              "enum": [
+                "entries",
+                "numbered"
+              ]
+            },
+            "entries": {
+              "description": "Template of the text below each title (style entries), e.g. '[{authors}. ][*{venue}*.]'",
+              "type": "string"
+            },
+            "numbered": {
+              "description": "Template of a whole reference (style numbered), e.g. '[{authors}. ]{title}.[ *{venue}*.]'",
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false

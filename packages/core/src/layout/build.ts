@@ -13,8 +13,10 @@ import type {
   Run,
   TextStyle,
 } from "./ir.ts";
+import { type FieldPart, fillTemplate, parseTemplate, type TemplateField } from "./template.ts";
 
 type Section = ResolvedContent["sections"][number];
+type Publication = Extract<Section, { type: "publications" }>["items"][number];
 type Highlight = string | { text: string; tags?: string[] | undefined };
 
 const SEP = " · ";
@@ -53,7 +55,7 @@ export function buildLayout(
   }
   for (const s of content.sections) {
     b.region = regionOf(s.id ?? s.type);
-    b.section(s);
+    b.section(s, basics.name);
   }
 
   const reading = [...b.buckets.header, ...b.buckets.main, ...b.buckets.sidebar];
@@ -242,6 +244,8 @@ class Builder {
     titleLink?: string | undefined;
     dates?: string | undefined;
     subtitle?: string | undefined;
+    /** Already styled lines below the title. */
+    lines?: Run[][] | undefined;
     text?: string | undefined;
     highlights?: Highlight[] | undefined;
     footer?: string | undefined;
@@ -280,6 +284,9 @@ class Builder {
         ),
       );
     }
+    for (const runs of e.lines ?? []) {
+      blocks.push(this.para("item-subtitle", runs, { spaceAfter: 1 }));
+    }
     for (const p of e.text ? paragraphs(e.text) : []) blocks.push(this.body(p));
     for (const item of e.highlights ?? []) {
       const h = typeof item === "string" ? item : item.text;
@@ -299,7 +306,78 @@ class Builder {
     this.push(group);
   }
 
-  section(s: Section) {
+  /** Publications, as titled entries or as a numbered reference list. */
+  publications(items: Publication[], ownName: string) {
+    const { style, ...templates } = this.theme.format.publications;
+    const parsed = parseTemplate(templates[style]);
+    // Themes are validated when parsed; a bad one built in code shows nothing.
+    const nodes = "nodes" in parsed ? parsed.nodes : [];
+    const fmt = this.theme.format.date;
+    const base = style === "numbered" ? this.bodyStyle : this.mutedStyle;
+    const digits = String(items.length).length;
+    const indent = Math.round(this.theme.fonts.body.size * (0.6 * digits + 1.2) * 100) / 100;
+
+    items.forEach((it, i) => {
+      const doiUrl = it.doi
+        ? `https://doi.org/${encodeURI(it.doi).replace(/#/g, "%23").replace(/\?/g, "%3F")}`
+        : undefined;
+      const titleLink = it.url ?? doiUrl;
+      const date = it.date ? formatDate(it.date, fmt, this.labels) : undefined;
+      const value = (text: string | undefined, link?: string): FieldPart[] =>
+        text ? [link ? { text, link } : { text }] : [];
+      const authors: FieldPart[] = [];
+      for (const a of it.authors ?? []) {
+        const name = typeof a === "string" ? a : a.name;
+        const self = name === ownName || (typeof a !== "string" && a.self === true);
+        if (authors.length) authors.push({ text: ", " });
+        authors.push(self ? { text: name, bold: true } : { text: name });
+      }
+      const values: Record<TemplateField, FieldPart[]> = {
+        authors,
+        title: value(it.title, titleLink),
+        venue: value(it.venue),
+        volume: value(it.volume),
+        issue: value(it.issue),
+        pages: value(it.pages),
+        date: value(date),
+        year: value(it.date?.slice(0, 4)),
+        status: value(it.status),
+        doi: value(it.doi ? `doi.org/${it.doi}` : undefined, doiUrl),
+        url: value(it.url ? stripProtocol(it.url) : undefined, it.url),
+      };
+      const lines = fillTemplate(nodes, values).map((line) =>
+        line.map((piece): Run => {
+          const run: Run = {
+            text: piece.text,
+            style: {
+              ...base,
+              ...(piece.bold ? { weight: 700 } : {}),
+              ...(piece.italic ? { italic: true } : {}),
+            },
+          };
+          if (piece.link) run.link = piece.link;
+          return run;
+        }),
+      );
+
+      if (style === "entries") {
+        this.entry({ first: i === 0, title: it.title, titleLink, dates: date, lines });
+        return;
+      }
+      lines.forEach((runs, j) => {
+        const last = j === lines.length - 1;
+        this.push(
+          this.para("reference", runs, {
+            indent,
+            spaceAfter: last ? 3 : 0,
+            ...(j === 0 ? { bullet: `[${i + 1}]`, number: i + 1, markerStyle: base } : {}),
+          }),
+        );
+      });
+    });
+  }
+
+  section(s: Section, ownName: string) {
     const L = this.labels;
     const fmt = this.theme.format.date;
     const range = (start?: string, end?: string) => formatRange(start, end, fmt, L);
@@ -360,6 +438,9 @@ class Builder {
             dates: it.date ? formatDate(it.date, fmt, L) : undefined,
           });
         });
+        return;
+      case "publications":
+        this.publications(s.items, ownName);
         return;
       case "custom":
         s.items.forEach((it, i) => {

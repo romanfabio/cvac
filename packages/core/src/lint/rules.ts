@@ -1,6 +1,7 @@
 import type { Diagnostic, Severity } from "../diagnostics.ts";
 import { type FontSet, selectFace } from "../fonts.ts";
 import { labelsFor } from "../i18n/labels.ts";
+import { parseTemplate, templateLiterals } from "../layout/template.ts";
 import type { Content } from "../model/content.ts";
 import type { LintRuleId } from "../model/lint.ts";
 import type { Theme } from "../model/theme.ts";
@@ -169,6 +170,18 @@ const STANDARD_HEADINGS: Record<string, string[]> = {
     "projecten",
     "projetos",
     "projectos",
+  ],
+  publications: [
+    "publications",
+    "selected publications",
+    "peer reviewed publications",
+    "pubblicazioni",
+    "pubblicazioni scientifiche",
+    "publikationen",
+    "veröffentlichungen",
+    "publicaciones",
+    "publicaties",
+    "publicações",
   ],
   certifications: [
     "certifications",
@@ -451,7 +464,7 @@ const missingGlyphsRule: Rule = {
   id: "missing-glyphs",
   level: "error",
   summary: "Characters the font cannot draw come out as empty boxes, and may not be extractable.",
-  check({ resolved, resolvedTheme, fonts }) {
+  check({ resolved, theme, resolvedTheme, fonts }) {
     if (!fonts) return [];
     const families = [...new Set(Object.values(resolvedTheme.fonts).map((f) => f.family))];
     const faces = families.flatMap((family) => {
@@ -459,7 +472,7 @@ const missingGlyphsRule: Rule = {
       return f ? [f] : [];
     });
     const out: Finding[] = [];
-    for (const [text, path] of texts(resolved, [])) {
+    const check = (text: string, path: Path, origin: "content" | "theme") => {
       const missing = [...new Set(faces.flatMap((f) => missingGlyphs(f, text)))].filter(
         (ch) => !PICTOGRAPH.test(ch),
       );
@@ -468,9 +481,17 @@ const missingGlyphsRule: Rule = {
           message: `The font ${families.join("/")} has no glyph for ${missing.map(describeChar).join(", ")}`,
           help: "Replace these characters, or choose a theme font that supports them",
           path,
-          origin: "content",
+          origin,
         });
       }
+    };
+    for (const [text, path] of texts(resolved, [])) check(text, path, "content");
+    // The user's citation templates put their own characters on the page.
+    for (const style of ["entries", "numbered"] as const) {
+      const parsed = parseTemplate(theme?.format?.publications?.[style] ?? "");
+      if ("error" in parsed) continue;
+      const literals = templateLiterals(parsed.nodes).replace(/\n/g, "");
+      check(literals, ["format", "publications", style], "theme");
     }
     return out;
   },

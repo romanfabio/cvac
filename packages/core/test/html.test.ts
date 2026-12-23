@@ -28,6 +28,8 @@ const CASES: [string, string][] = [
   ["sidebar+creative", "en"],
   ["long+modern", "en"],
   ["multilingual", "de"],
+  ["publications", "en"],
+  ["publications+academic", "en"],
 ];
 
 function build(name: string, locale: string): string {

@@ -35,6 +35,11 @@ const CASES: [string, string][] = [
   ["long+academic", "en"],
   ["basic+executive", "it"],
   ["sidebar+creative", "en"],
+  ["publications", "en"],
+  ["publications+academic", "en"],
+  ["publications+cite-entries", "en"],
+  ["publications+cite-numbered", "en"],
+  ["publications", "it"],
 ];
 const fonts = loadBundledFonts();
 const norm = (s: string) => s.replace(/\s+/g, " ").trim();

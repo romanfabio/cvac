@@ -127,9 +127,16 @@ class HtmlRenderer {
     let out = "";
     let open = false;
     let list: string[] = [];
+    let refs: string[] = [];
+    let refIndent = 0;
     const flush = () => {
       if (list.length) out += `<ul>\n${list.join("")}</ul>\n`;
+      if (refs.length) {
+        const c = this.cls(`margin:0;padding-left:${pt(refIndent)}`);
+        out += `<ol class="${c}">\n${refs.join("")}</ol>\n`;
+      }
       list = [];
+      refs = [];
     };
     for (const b of blocks) {
       if (b.kind === "group") {
@@ -139,6 +146,11 @@ class HtmlRenderer {
       }
       if (b.role === "bullet") {
         list.push(this.paragraph(b));
+        continue;
+      }
+      if (b.role === "reference") {
+        refIndent = b.indent;
+        refs.push(this.paragraph(b));
         continue;
       }
       flush();
@@ -180,7 +192,7 @@ class HtmlRenderer {
 
   private paragraph(p: Paragraph): string {
     const tag =
-      p.role === "bullet"
+      p.role === "bullet" || p.role === "reference"
         ? "li"
         : p.headingLevel === 1
           ? "h1"
@@ -202,8 +214,16 @@ class HtmlRenderer {
     if (p.bar) {
       const outside = p.indent - p.bar.width - p.bar.gap;
       if (outside) css.push(`margin-left:${pt(outside)}`);
-    } else if (p.indent && p.role !== "bullet") {
+    } else if (p.indent && p.role !== "bullet" && p.role !== "reference") {
       css.push(`margin-left:${pt(p.indent)}`);
+    }
+    if (p.role === "reference") {
+      // The `[n]` marker is the list item's own, in the body font.
+      if (p.bullet && p.markerStyle) {
+        css.push(this.textCss(p.markerStyle, p.bullet), `list-style-type:"${p.bullet} "`);
+      } else {
+        css.push("list-style-type:none");
+      }
     }
     if (p.ruleBelow) {
       css.push(

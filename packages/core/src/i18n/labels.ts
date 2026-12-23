@@ -5,7 +5,14 @@
 
 export interface Labels {
   sections: Record<
-    "summary" | "experience" | "education" | "skills" | "languages" | "projects" | "certifications",
+    | "summary"
+    | "experience"
+    | "education"
+    | "skills"
+    | "languages"
+    | "projects"
+    | "certifications"
+    | "publications",
     string
   >;
   present: string;
@@ -24,6 +31,7 @@ const en: Labels = {
     languages: "Languages",
     projects: "Projects",
     certifications: "Certifications",
+    publications: "Publications",
   },
   present: "Present",
   monthsShort: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
@@ -53,6 +61,7 @@ const it: Labels = {
     languages: "Lingue",
     projects: "Progetti",
     certifications: "Certificazioni",
+    publications: "Pubblicazioni",
   },
   present: "Presente",
   monthsShort: ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"],
@@ -86,6 +95,7 @@ const de: Labels = {
     languages: "Sprachen",
     projects: "Projekte",
     certifications: "Zertifizierungen",
+    publications: "Publikationen",
   },
   present: "heute",
   monthsShort: [
@@ -128,6 +138,7 @@ const es: Labels = {
     languages: "Idiomas",
     projects: "Proyectos",
     certifications: "Certificaciones",
+    publications: "Publicaciones",
   },
   present: "Actualidad",
   monthsShort: [
@@ -170,6 +181,7 @@ const fr: Labels = {
     languages: "Langues",
     projects: "Projets",
     certifications: "Certifications",
+    publications: "Publications",
   },
   present: "Aujourd'hui",
   monthsShort: [
@@ -212,6 +224,7 @@ const nl: Labels = {
     languages: "Talen",
     projects: "Projecten",
     certifications: "Certificaten",
+    publications: "Publicaties",
   },
   present: "heden",
   monthsShort: [
@@ -254,6 +267,7 @@ const pt: Labels = {
     languages: "Idiomas",
     projects: "Projetos",
     certifications: "Certificações",
+    publications: "Publicações",
   },
   present: "Atual",
   monthsShort: [
