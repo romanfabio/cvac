@@ -3,18 +3,22 @@ import { type Labels, labelsFor } from "../i18n/labels.ts";
 import type { ImageInfo } from "../images.ts";
 import type { ResolvedContent } from "../resolve/locale.ts";
 import type { FontSpec, ResolvedTheme } from "../theme/resolve.ts";
-import type {
-  Block,
-  BlockRole,
-  Group,
-  LayoutDocument,
-  Paragraph,
-  PhotoBox,
-  Run,
-  TextStyle,
+import {
+  type Block,
+  type BlockRole,
+  type Group,
+  KEPT_SPACE,
+  type LayoutDocument,
+  type Paragraph,
+  type PhotoBox,
+  type Run,
+  type TextStyle,
 } from "./ir.ts";
+import { ownAuthor } from "./ownName.ts";
+import { type FieldPart, fillTemplate, parseTemplate, type TemplateField } from "./template.ts";
 
 type Section = ResolvedContent["sections"][number];
+type Publication = Extract<Section, { type: "publications" }>["items"][number];
 type Highlight = string | { text: string; tags?: string[] | undefined };
 
 const SEP = " · ";
@@ -53,7 +57,7 @@ export function buildLayout(
   }
   for (const s of content.sections) {
     b.region = regionOf(s.id ?? s.type);
-    b.section(s);
+    b.section(s, basics);
   }
 
   const reading = [...b.buckets.header, ...b.buckets.main, ...b.buckets.sidebar];
@@ -242,6 +246,8 @@ class Builder {
     titleLink?: string | undefined;
     dates?: string | undefined;
     subtitle?: string | undefined;
+    /** Already styled lines below the title. */
+    lines?: Run[][] | undefined;
     text?: string | undefined;
     highlights?: Highlight[] | undefined;
     footer?: string | undefined;
@@ -280,6 +286,9 @@ class Builder {
         ),
       );
     }
+    for (const runs of e.lines ?? []) {
+      blocks.push(this.para("item-subtitle", runs, { spaceAfter: 1 }));
+    }
     for (const p of e.text ? paragraphs(e.text) : []) blocks.push(this.body(p));
     for (const item of e.highlights ?? []) {
       const h = typeof item === "string" ? item : item.text;
@@ -299,7 +308,95 @@ class Builder {
     this.push(group);
   }
 
-  section(s: Section) {
+  /** Publications, as titled entries or as a numbered reference list. */
+  publications(items: Publication[], owner: ResolvedContent["basics"]) {
+    const { style, maxAuthors, keepTogether, ...templates } = this.theme.format.publications;
+    const parsed = parseTemplate(templates[style]);
+    // Themes are validated when parsed; a bad one built in code shows nothing.
+    const nodes = "nodes" in parsed ? parsed.nodes : [];
+    const fmt = this.theme.format.date;
+    const base = style === "numbered" ? this.bodyStyle : this.mutedStyle;
+    const digits = String(items.length).length;
+    const indent = Math.round(this.theme.fonts.body.size * (0.6 * digits + 1.2) * 100) / 100;
+
+    items.forEach((it, i) => {
+      const doiUrl = it.doi
+        ? `https://doi.org/${encodeURI(it.doi).replace(/#/g, "%23").replace(/\?/g, "%3F")}`
+        : undefined;
+      const titleLink = it.url ?? doiUrl;
+      const date = it.date ? formatDate(it.date, fmt, this.labels) : undefined;
+      const value = (text: string | undefined, link?: string): FieldPart[] =>
+        text ? [link ? { text, link } : { text }] : [];
+      const listed = it.authors ?? [];
+      const names = listed.map((a) => (typeof a === "string" ? a : a.name));
+      // An explicit `self: true` settles it: no guessing next to it.
+      const marked = listed.map((a) => typeof a !== "string" && a.self === true);
+      const guess = marked.includes(true) ? -1 : ownAuthor(names, owner.name, owner.authorNames);
+      const authors: FieldPart[] = [];
+      // Who is who is decided on the full list, before shortening it.
+      const shown = names.slice(0, maxAuthors ?? names.length);
+      shown.forEach((fullName, n) => {
+        const name = keepSpaces(fullName, keepTogether);
+        if (n > 0) authors.push({ text: ", " });
+        const bold = it.highlightSelf !== false && (marked[n] || n === guess);
+        authors.push(bold ? { text: name, bold: true } : { text: name });
+      });
+      if (shown.length < names.length) {
+        // "Doe et al.", but "Doe, Roe, et al."
+        authors.push({ text: `${shown.length > 1 ? "," : ""} ${this.labels.etAl}` });
+      }
+      const values: Record<TemplateField, FieldPart[]> = {
+        authors,
+        title: value(it.title, titleLink),
+        venue: value(it.venue && keepSpaces(it.venue, keepTogether)),
+        volume: value(it.volume),
+        issue: value(it.issue),
+        pages: value(it.pages),
+        date: value(date),
+        year: value(it.date?.slice(0, 4)),
+        status: value(it.status),
+        doi: value(it.doi ? `doi.org/${it.doi}` : undefined, doiUrl),
+        url: value(it.url ? stripProtocol(it.url) : undefined, it.url),
+      };
+      // A template can come out empty (only `[{doi}]`, no DOI): the title
+      // then stands in, so no publication vanishes and numbers stay 1..n.
+      let filled = fillTemplate(nodes, values);
+      if (style === "numbered" && !filled.length) {
+        filled = [values.title.map((part) => ({ ...part, bold: false, italic: false }))];
+      }
+      const lines = filled.map((line) =>
+        line.map((piece): Run => {
+          const run: Run = {
+            text: piece.text,
+            style: {
+              ...base,
+              ...(piece.bold ? { weight: 700 } : {}),
+              ...(piece.italic ? { italic: true } : {}),
+            },
+          };
+          if (piece.link) run.link = piece.link;
+          return run;
+        }),
+      );
+
+      if (style === "entries") {
+        this.entry({ first: i === 0, title: it.title, titleLink, dates: date, lines });
+        return;
+      }
+      lines.forEach((runs, j) => {
+        const last = j === lines.length - 1;
+        this.push(
+          this.para("reference", runs, {
+            indent,
+            spaceAfter: last ? 3 : 0,
+            ...(j === 0 ? { bullet: `[${i + 1}]`, number: i + 1, markerStyle: base } : {}),
+          }),
+        );
+      });
+    });
+  }
+
+  section(s: Section, owner: ResolvedContent["basics"]) {
     const L = this.labels;
     const fmt = this.theme.format.date;
     const range = (start?: string, end?: string) => formatRange(start, end, fmt, L);
@@ -361,6 +458,9 @@ class Builder {
           });
         });
         return;
+      case "publications":
+        this.publications(s.items, owner);
+        return;
       case "custom":
         s.items.forEach((it, i) => {
           this.entry({
@@ -396,6 +496,16 @@ class Builder {
       }
     }
   }
+}
+
+/**
+ * Keep a short value on one line. In a longer one, only keep a single-letter
+ * initial with what follows it ("J. Chem.", "J. Doe").
+ */
+function keepSpaces(text: string, limit: number): string {
+  return [...text].length <= limit
+    ? text.replace(/ /g, KEPT_SPACE)
+    : text.replace(/(?<![\p{L}\p{N}])(\p{Lu}\.) /gu, `$1${KEPT_SPACE}`);
 }
 
 function join(parts: (string | undefined)[], sep = SEP): string | undefined {

@@ -1,6 +1,7 @@
 import type { Diagnostic, Severity } from "../diagnostics.ts";
 import { type FontSet, selectFace } from "../fonts.ts";
 import { labelsFor } from "../i18n/labels.ts";
+import { parseTemplate, templateLiterals } from "../layout/template.ts";
 import type { Content } from "../model/content.ts";
 import type { LintRuleId } from "../model/lint.ts";
 import type { Theme } from "../model/theme.ts";
@@ -169,6 +170,18 @@ const STANDARD_HEADINGS: Record<string, string[]> = {
     "projecten",
     "projetos",
     "projectos",
+  ],
+  publications: [
+    "publications",
+    "selected publications",
+    "peer reviewed publications",
+    "pubblicazioni",
+    "pubblicazioni scientifiche",
+    "publikationen",
+    "veröffentlichungen",
+    "publicaciones",
+    "publicaties",
+    "publicações",
   ],
   certifications: [
     "certifications",
@@ -416,7 +429,20 @@ function* texts(node: unknown, path: Path): Generator<[string, Path]> {
   }
   if (node && typeof node === "object") {
     for (const [k, v] of Object.entries(node)) {
-      if (["type", "id", "tags", "start", "end", "date", "photo", "$schema", "version"].includes(k))
+      if (
+        [
+          "type",
+          "id",
+          "tags",
+          "start",
+          "end",
+          "date",
+          "photo",
+          "$schema",
+          "version",
+          "authorNames",
+        ].includes(k)
+      )
         continue;
       if (path.length === 0 && k === "meta") continue;
       yield* texts(v, [...path, k]);
@@ -426,23 +452,34 @@ function* texts(node: unknown, path: Path): Generator<[string, Path]> {
 
 const PICTOGRAPH = /\p{Extended_Pictographic}/u;
 
+/** The user's own characters in the citation template that gets rendered. */
+function templateText({ content, theme, resolvedTheme }: LintContext) {
+  const style = resolvedTheme.format.publications.style;
+  const parsed = parseTemplate(theme?.format?.publications?.[style] ?? "");
+  if ("error" in parsed || !content.sections.some((s) => s.type === "publications")) return [];
+  const path: Path = ["format", "publications", style];
+  return [{ text: templateLiterals(parsed.nodes).replace(/\n/g, ""), path }];
+}
+
 const emoji: Rule = {
   id: "emoji",
   level: "warning",
   summary: "Emoji and pictographs are often stripped or garbled by ATS parsers.",
-  check({ resolved }) {
+  check(ctx) {
     const out: Finding[] = [];
-    for (const [text, path] of texts(resolved, [])) {
+    const check = (text: string, path: Path, origin: "content" | "theme") => {
       const found = [...new Set([...text].filter((ch) => PICTOGRAPH.test(ch)))];
       if (found.length) {
         out.push({
           message: `Text contains ${found.join(" ")}`,
           help: "Use words instead (e.g. 'Email:' rather than an envelope icon)",
           path,
-          origin: "content",
+          origin,
         });
       }
-    }
+    };
+    for (const [text, path] of texts(ctx.resolved, [])) check(text, path, "content");
+    for (const { text, path } of templateText(ctx)) check(text, path, "theme");
     return out;
   },
 };
@@ -451,7 +488,8 @@ const missingGlyphsRule: Rule = {
   id: "missing-glyphs",
   level: "error",
   summary: "Characters the font cannot draw come out as empty boxes, and may not be extractable.",
-  check({ resolved, resolvedTheme, fonts }) {
+  check(ctx) {
+    const { resolved, resolvedTheme, fonts } = ctx;
     if (!fonts) return [];
     const families = [...new Set(Object.values(resolvedTheme.fonts).map((f) => f.family))];
     const faces = families.flatMap((family) => {
@@ -459,7 +497,7 @@ const missingGlyphsRule: Rule = {
       return f ? [f] : [];
     });
     const out: Finding[] = [];
-    for (const [text, path] of texts(resolved, [])) {
+    const check = (text: string, path: Path, origin: "content" | "theme") => {
       const missing = [...new Set(faces.flatMap((f) => missingGlyphs(f, text)))].filter(
         (ch) => !PICTOGRAPH.test(ch),
       );
@@ -468,10 +506,12 @@ const missingGlyphsRule: Rule = {
           message: `The font ${families.join("/")} has no glyph for ${missing.map(describeChar).join(", ")}`,
           help: "Replace these characters, or choose a theme font that supports them",
           path,
-          origin: "content",
+          origin,
         });
       }
-    }
+    };
+    for (const [text, path] of texts(resolved, [])) check(text, path, "content");
+    for (const { text, path } of templateText(ctx)) check(text, path, "theme");
     return out;
   },
 };

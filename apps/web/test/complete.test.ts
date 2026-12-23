@@ -57,6 +57,7 @@ describe("completeYaml", () => {
       "languages",
       "projects",
       "certifications",
+      "publications",
       "custom",
     ]);
     expect(at("sections:\n  - type: ed|")).toMatchObject({ from: 20, labels: ["education"] });

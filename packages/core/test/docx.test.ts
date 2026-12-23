@@ -75,6 +75,10 @@ describe("DOCX determinism (golden hashes)", () => {
     ["sidebar@classic.en.docx", "sidebar+classic", { locale: "en" }],
     ["basic@modern.en.docx", "basic+modern", { locale: "en" }],
     ["basic@executive.en.docx", "basic+executive", { locale: "en" }],
+    ["publications.en.docx", "publications", { locale: "en" }],
+    ["publications@academic.en.docx", "publications+academic", { locale: "en" }],
+    ["publications@cite-entries.en.docx", "publications+cite-entries", { locale: "en" }],
+    ["publications@cite-numbered.en.docx", "publications+cite-numbered", { locale: "en" }],
   ];
 
   for (const [key, fixture, opts] of cases) {

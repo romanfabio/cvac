@@ -21,6 +21,10 @@ export const Profile = z.strictObject({
 export const Basics = z
   .strictObject({
     name: z.string().min(1),
+    authorNames: z
+      .array(z.string().min(1))
+      .optional()
+      .describe("How you appear in author lists, e.g. 'J. Doe'; tried before your name"),
     title: LocalizedText.optional().describe("Headline, e.g. 'Senior Software Engineer'"),
     email: z.email().optional(),
     phone: z.string().min(1).optional(),
@@ -110,6 +114,41 @@ export const CertificationItem = z.strictObject({
   url: Url.optional(),
 });
 
+const Author = z.union([
+  z.string().min(1),
+  z.strictObject({
+    name: z.string().min(1),
+    self: z.boolean().optional().describe("This author is you: print the name in bold"),
+  }),
+]);
+
+/** Volume, issue and pages: `12` and `"45-67"` are both fine. */
+const Locator = z.union([z.string().min(1), z.number().int()]).transform((v) => String(v));
+
+export const PublicationItem = z.strictObject({
+  ...itemBase,
+  title: LocalizedText,
+  authors: z.array(Author).optional().describe("In order; your own name (basics.name) is bold"),
+  venue: LocalizedText.optional().describe("Journal, conference or publisher"),
+  volume: Locator.optional(),
+  issue: Locator.optional(),
+  pages: Locator.optional().describe("e.g. 45-67, or an article number"),
+  date: PartialDate.optional(),
+  status: LocalizedText.optional().describe("e.g. Preprint, Submitted, In press"),
+  doi: z
+    .string()
+    .regex(
+      /^10\.\d{4,9}\/\S+$/,
+      "Expected a bare DOI like 10.1000/xyz123, without https://doi.org/",
+    )
+    .optional(),
+  url: Url.optional(),
+  highlightSelf: z
+    .boolean()
+    .optional()
+    .describe("false: print no author of this publication in bold"),
+});
+
 export const CustomItem = z.strictObject({
   ...itemBase,
   ...dated,
@@ -145,6 +184,7 @@ export const SkillsSection = section("skills", SkillItem);
 export const LanguagesSection = section("languages", LanguageItem);
 export const ProjectsSection = section("projects", ProjectItem);
 export const CertificationsSection = section("certifications", CertificationItem);
+export const PublicationsSection = section("publications", PublicationItem);
 export const CustomSection = z.strictObject({
   type: z.literal("custom"),
   ...sectionBase,
@@ -159,6 +199,7 @@ export const Section = z.discriminatedUnion("type", [
   LanguagesSection,
   ProjectsSection,
   CertificationsSection,
+  PublicationsSection,
   CustomSection,
 ]);
 export type Section = z.output<typeof Section>;
@@ -170,6 +211,7 @@ export const SECTION_TYPES = [
   "languages",
   "projects",
   "certifications",
+  "publications",
   "custom",
 ] as const satisfies readonly SectionType[];
 

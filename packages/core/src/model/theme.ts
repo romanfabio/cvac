@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseTemplate } from "../layout/template.ts";
 
 /**
  * Theme schema. Every field is optional: a theme is a set of overrides
@@ -65,8 +66,39 @@ export const Tokens = z.strictObject({
     .optional(),
 });
 
+const CitationTemplate = z.string().superRefine((value, ctx) => {
+  const parsed = parseTemplate(value);
+  if ("error" in parsed) ctx.addIssue({ code: "custom", message: parsed.error });
+});
+
+export const Publications = z.strictObject({
+  style: z
+    .enum(["entries", "numbered"])
+    .optional()
+    .describe("Titled entries (default), or a numbered reference list"),
+  maxAuthors: z
+    .number()
+    .int()
+    .min(1)
+    .optional()
+    .describe("Longer author lists show this many, then 'et al.' (default: all)"),
+  keepTogether: z
+    .number()
+    .int()
+    .min(0)
+    .optional()
+    .describe("Venues and author names up to this many characters are not broken (default 25)"),
+  entries: CitationTemplate.optional().describe(
+    "Template of the text below each title (style entries), e.g. '[{authors}. ][*{venue}*.]'",
+  ),
+  numbered: CitationTemplate.optional().describe(
+    "Template of a whole reference (style numbered), e.g. '[{authors}. ]{title}.[ *{venue}*.]'",
+  ),
+});
+
 export const Format = z.strictObject({
   date: z.enum(["MMM YYYY", "MMMM YYYY", "MM/YYYY", "YYYY"]).optional(),
+  publications: Publications.optional(),
 });
 
 /**

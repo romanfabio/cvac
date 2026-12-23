@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildMarkdown, buildText, layout, parseContent } from "../src/index.ts";
+import { KEPT_SPACE } from "../src/layout/ir.ts";
 import { FIXTURES, fixtureOptions, loadFixture } from "./fixtures.ts";
 
 /**
@@ -22,6 +23,10 @@ const CASES: [string, string][] = [
   ["variants:backend", "en"],
   ["multilingual", "fr"],
   ["basic+minimal", "en"],
+  ["publications", "en"],
+  ["publications+academic", "en"],
+  ["publications+cite-entries", "en"],
+  ["publications+cite-numbered", "en"],
 ];
 
 const fileName = (name: string, locale: string, ext: string) =>
@@ -65,7 +70,7 @@ describe("golden Markdown and text", () => {
 function unMarkdown(md: string): string {
   return md
     .replace(/\\\n/g, "\n")
-    .replace(/^#{1,3} |^- /gm, "")
+    .replace(/^#{1,3} |^- |^\d+\. |^ {3}/gm, "")
     .replace(/(?<!\\)\[((?:\\.|[^\]\\])*)\]\((?:<[^>]*>|[^)\s]*)\)/g, "$1")
     .replace(/(?<!\\)\*/g, "")
     .replace(/\\(.)/g, "$1")
@@ -83,7 +88,7 @@ describe("text round-trip", () => {
       const runs = l.blocks
         .flatMap((b) => (b.kind === "group" ? b.blocks : [b]))
         .flatMap((p) => [...p.runs, ...(p.aside ?? [])])
-        .map((r) => norm(r.text))
+        .map((r) => norm(r.text.replaceAll(KEPT_SPACE, " ")))
         .filter(Boolean);
       const { md, txt } = build(name, locale);
       for (const [label, text] of [

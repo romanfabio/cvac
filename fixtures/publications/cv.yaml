@@ -1,0 +1,62 @@
+# yaml-language-server: $schema=../../packages/core/schemas/cv.schema.json
+# Publications: your own name (matched or marked), long author lists, an item
+# with only a title, and more than nine items. People and journals are made up.
+version: 1
+meta:
+  defaultLocale: en
+  locales: [en, it]
+
+basics:
+  name: Nora Weiss
+  title: { en: Postdoctoral Researcher, it: Ricercatrice post-doc }
+  email: nora.weiss@example.com
+
+sections:
+  - type: publications
+    items:
+      - title: Sparse solvers for large model Hamiltonians
+        authors: [Nora Weiss, Ivo Brandt]
+        venue: Journal of Invented Chemistry
+        volume: 12
+        issue: 3
+        pages: 45-67
+        date: 2025-05
+        doi: 10.5555/example.2025.001
+      - title: Does the basis set matter?
+        authors:
+          - Ivo Brandt
+          - { name: N. Weiss, self: true }
+          - Priya Raman
+          - Tomás Ferreira
+          - Katarzyna Lewandowska
+          - Mehdi Haddad
+          - Sofia Lindqvist
+        venue: { en: Proceedings of the Fictional Society, it: Atti della Società Immaginaria }
+        date: 2024
+        status: { en: In press, it: In stampa }
+        url: https://example.com/papers/basis-sets
+      - title: A title with *asterisks*, [brackets] and {braces}
+      - {
+          title: Fourth study,
+          authors: [Nora Weiss],
+          venue: Example Letters,
+          volume: 4,
+          pages: e0101,
+          date: 2023,
+        }
+      - { title: Fifth study, authors: [Nora Weiss], venue: Example Letters, date: 2022-11 }
+      - {
+          title: Sixth study,
+          authors: [Priya Raman, Nora Weiss],
+          venue: J. Invented Phys.,
+          date: 2022,
+        }
+      - { title: Seventh study, authors: [Nora Weiss], status: Preprint, date: 2021 }
+      - { title: Eighth study, authors: [Nora Weiss], venue: Example Reviews, issue: 2, date: 2021 }
+      - { title: Ninth study, authors: [Nora Weiss], date: 2020 }
+      - {
+          title: Tenth study,
+          authors: [Mehdi Haddad, Nora Weiss],
+          venue: Example Letters,
+          date: 2019,
+        }

@@ -13,9 +13,24 @@ export interface Fixture {
   variant?: string;
 }
 
+/** A theme that sets both citation templates, to build in either style. */
+const citationTheme = (style: "entries" | "numbered"): Theme => ({
+  format: {
+    publications: {
+      style,
+      entries: "{authors}[\n*{venue}*][ ({year})]",
+      numbered: "[{authors} ][({year}). ]**{title}**.[ *{venue}*.][ {url}]",
+    },
+  },
+});
+const THEMES: Record<string, Theme> = {
+  "cite-entries": citationTheme("entries"),
+  "cite-numbered": citationTheme("numbered"),
+};
+
 /**
  * Load `fixture[:variant][+theme]` with its theme and photo. `+theme` swaps
- * the fixture's own theme for a built-in one (`{ extends: theme }`).
+ * the fixture's own theme for a built-in one (`{ extends: theme }`) or one of `THEMES`.
  */
 export function loadFixture(name: string): Fixture {
   const [spec, builtin] = name.split("+") as [string, string | undefined];
@@ -26,7 +41,7 @@ export function loadFixture(name: string): Fixture {
   const out: Fixture = { content: parsed.value, assets: {} };
   const themeFile = join(root, "theme.yaml");
   if (builtin) {
-    out.theme = { extends: builtin };
+    out.theme = THEMES[builtin] ?? { extends: builtin };
   } else if (existsSync(themeFile)) {
     const t = parseTheme(readFileSync(themeFile, "utf8"));
     if (!t.value) throw new Error(JSON.stringify(t.diagnostics));

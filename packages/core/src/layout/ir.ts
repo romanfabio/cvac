@@ -19,6 +19,14 @@ export interface TextStyle {
   color: string;
 }
 
+/**
+ * In run text: a space where the line may not break (inside a venue or an
+ * author's name). A private-use character, so that it cannot be confused with
+ * a no-break space the CV's author typed. Every renderer replaces it: the PDF
+ * and the text formats with a space, DOCX and HTML with a no-break space.
+ */
+export const KEPT_SPACE = "\uE000";
+
 export interface Run {
   text: string;
   style: TextStyle;
@@ -40,7 +48,8 @@ export type BlockRole =
   | "item-title"
   | "item-subtitle"
   | "body"
-  | "bullet";
+  | "bullet"
+  | "reference";
 
 export interface Paragraph {
   kind: "paragraph";
@@ -52,7 +61,12 @@ export interface Paragraph {
   aside?: Run[];
   /** Left indent in points (bullets hang inside the indent). */
   indent: number;
+  /** Marker hanging left of the first line: a bullet, or `[3]`. */
   bullet?: string;
+  /** Style of the marker (default: the first run's). */
+  markerStyle?: TextStyle;
+  /** Position in a numbered list (role `reference`, first line of an item). */
+  number?: number;
   /** Points. */
   spaceBefore: number;
   spaceAfter: number;

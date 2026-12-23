@@ -113,6 +113,7 @@ Section types and their item fields:
 | `languages` | `language`, `fluency` |
 | `projects` | `name`, `description`, `url`, `start`, `end`, `highlights`, `keywords` |
 | `certifications` | `name`, `issuer`, `date`, `url` |
+| `publications` | `title`, `authors`, `venue`, `volume`, `issue`, `pages`, `date`, `status`, `doi`, `url` ([more](#publications)) |
 | `custom` | `title`, `subtitle`, `date` or `start`/`end`, `description`, `url`, `highlights` (the section itself needs a `title`) |
 
 Every section can also have:
@@ -135,6 +136,62 @@ error[unknown-property]: Unknown property 'emial' at 'basics'
 ```
 
 [`fixtures/basic/cv.yaml`](fixtures/basic/cv.yaml) is a complete example.
+
+### Publications
+
+```yaml
+  - type: publications
+    items:
+      - title: A study of something
+        authors: [Jane Doe, John Roe, { name: J. Doe, self: true }]
+        venue: Journal of Examples
+        volume: 12
+        issue: 3
+        pages: 45-67
+        date: 2024-05
+        status: In press
+        doi: 10.1000/xyz123      # the bare DOI, without https://doi.org/
+```
+
+Only `title` is required. `title`, `venue` and `status` can be written per language.
+
+Your own name is bold in the author list. An author marked `self: true` is always bold. Without such a mark in the list, cvac looks for you, trying in this order:
+
+1. each of `basics.authorNames`, if you set it (e.g. `[J. Doe, "Doe, J."]`), as the whole author name;
+2. `basics.name`, as the whole author name;
+3. each word of `basics.name`, last one first (for `Jane Doe`: `Doe`, then `Jane`), as a word of an author's name. Initials, suffixes and degrees (`Jr.`, `III`, `PhD`, …) are skipped.
+
+The first of these that matches any author decides. If it matches exactly one, that author is bold; if it matches several, none is.
+
+If the wrong name is bold, or you want none, set `highlightSelf: false` on that publication. It also overrides `self: true`.
+
+With `maxAuthors`, only the first authors are listed, so your name is left out if it comes after them.
+
+The theme picks one of two styles (the built-in `academic` theme uses `numbered`):
+
+- `entries` (default): the title with its date, like other sections, and a line of details below.
+- `numbered`: a reference list, `[1]`, `[2]`, …, starting at 1 in each section. Markdown writes it as `1.`, `2.`.
+
+Each style has a template you can change, and one theme can set both. These are the defaults:
+
+```yaml
+format:
+  publications:
+    style: entries      # or numbered
+    # keepTogether: 25  # venues and author names up to this many characters are not broken
+    # maxAuthors: 6     # longer author lists show this many, then "et al." (default: all)
+    entries: "[{authors}. ][*{venue}*[ {volume}({issue})| {volume}| ({issue})][, {pages}].][ {status}.][ {doi}]"
+    numbered: "[{authors}. ][“{title}”][. *{venue}*[ {volume}({issue})| {volume}| ({issue})][, {pages}]][ ({year})].[ {status}.][ {doi}]"
+```
+
+- **Placeholders:** `{authors}`, `{title}`, `{venue}`, `{volume}`, `{issue}`, `{pages}`, `{date}` (as `format.date`), `{year}`, `{status}`, `{doi}`, `{url}`.
+- **Optional parts:** `[...]` is left out when a placeholder directly inside it has no value.
+- **Line breaks:** a venue or author name of up to `keepTogether` characters stays on one line. Longer ones may wrap, but never right after a single-letter initial (`J. Chem.`). `0` keeps only the initials rule.
+- **Alternatives:** `[a|b]` is the first of the two that is not left out.
+- **Emphasis:** `*italic*` and `**bold**`.
+- **Literal characters:** put a backslash before `[ ] { } * |`. In double-quoted YAML, write it twice (`"\\["`).
+- A full stop is not repeated after a value that already ends in `.`, `?` or `!`.
+- `\n` in a double-quoted template starts a new line.
 
 ## Languages
 
@@ -216,7 +273,7 @@ Ten themes are built in. Use one as is with a one-line `theme.yaml` (`extends: c
 | `compact` | Like `default` with smaller type and tighter spacing, to keep a long CV on fewer pages |
 | `minimal` | Black on white, no rules or color, small capitalized headings and generous whitespace |
 | `classic` | Source Serif 4, a centered header, capitalized headings over a rule, near-black |
-| `academic` | All serif and dense, for long CVs with publications, projects and teaching |
+| `academic` | All serif and dense, for long CVs with publications, projects and teaching; publications are numbered |
 | `executive` | A navy serif name and headings over a sans-serif body, full month names |
 | `modern` | A large name in teal, capitalized headings marked with a teal bar |
 | `sidebar` | Two columns: summary, skills, languages and certifications in a tinted left column |
@@ -247,6 +304,7 @@ tokens:
   spacing: { section: 12pt, item: 7pt, line: 1.25 }
 format:
   date: MMM YYYY          # or MMMM YYYY, MM/YYYY, YYYY
+  publications: { style: numbered }   # see Publications above
 ```
 
 - **Lengths** are points (`10`) or `pt`, `mm`, `cm` or `in` values.

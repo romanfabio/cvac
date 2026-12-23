@@ -20,13 +20,14 @@ import {
 } from "docx";
 import type { Diagnostic } from "../../diagnostics.ts";
 import type { FontSet } from "../../fonts.ts";
-import type {
-  BlockRole,
-  Paragraph as IrParagraph,
-  LayoutDocument,
-  PhotoBox,
-  Run,
-  TextStyle,
+import {
+  type BlockRole,
+  type Paragraph as IrParagraph,
+  KEPT_SPACE,
+  type LayoutDocument,
+  type PhotoBox,
+  type Run,
+  type TextStyle,
 } from "../../layout/ir.ts";
 import { DEFAULT_DOCUMENT_DATE } from "../pdf/render.ts";
 import { describeFonts } from "./fonts.ts";
@@ -55,6 +56,8 @@ export interface DocxResult {
 }
 
 const BULLET_REF = "cvac-bullet";
+/** One numbered list per publications section, so each starts at 1. */
+const referenceRef = (list: number) => `cvac-references-${list}`;
 
 /** Points -> twentieths of a point (twips), Word's main length unit. */
 const twips = (pt: number) => Math.round(pt * 20);
@@ -77,25 +80,36 @@ export async function renderDocx(
   const contentWidth = page.width - page.margins.left - page.margins.right;
   const paragraphs = layout.blocks.flatMap((b) => (b.kind === "group" ? b.blocks : [b]));
 
+  // The first item of each numbered list, and the list every item belongs to.
+  const lists: IrParagraph[] = [];
+  const listOf = new Map<IrParagraph, number>();
+  for (const p of paragraphs) {
+    if (p.number === undefined) continue;
+    if (p.number === 1) lists.push(p);
+    listOf.set(p, lists.length);
+  }
+
   const children: Paragraph[] = [];
   let photoRun: ImageRun | undefined = layout.photo ? photoImage(layout.photo) : undefined;
   for (const b of layout.blocks) {
     if (b.kind === "paragraph") {
       // The photo floats beside the first paragraph (the name).
-      children.push(paragraph(b, contentWidth, false, false, photoRun));
+      children.push(paragraph(b, contentWidth, false, false, photoRun, listOf.get(b)));
       photoRun = undefined;
     } else {
       b.blocks.forEach((p, i) => {
         // keep-together group: chain keep-with-next through the entry.
         const keepNext = b.keepTogether && i < b.blocks.length - 1;
-        children.push(paragraph(p, contentWidth, keepNext, b.keepTogether));
+        children.push(
+          paragraph(p, contentWidth, keepNext, b.keepTogether, undefined, listOf.get(p)),
+        );
       });
     }
   }
 
   const styleOf = (role: BlockRole) => paragraphs.find((p) => p.role === role)?.runs[0]?.style;
   const body = styleOf("body") ?? paragraphs[0]?.runs[0]?.style;
-  const bullet = paragraphs.find((p) => p.bullet);
+  const bullet = paragraphs.find((p) => p.role === "bullet");
 
   const doc = new Document({
     title: layout.meta.title,
@@ -142,6 +156,21 @@ export async function renderDocx(
             },
           ],
         },
+        ...lists.map((first, i) => ({
+          reference: referenceRef(i + 1),
+          levels: [
+            {
+              level: 0,
+              format: LevelFormat.DECIMAL,
+              text: "[%1]",
+              alignment: AlignmentType.LEFT,
+              style: {
+                paragraph: { indent: { left: twips(first.indent), hanging: twips(first.indent) } },
+                ...(first.markerStyle ? { run: runProps(first.markerStyle) } : {}),
+              },
+            },
+          ],
+        })),
       ],
     },
     sections: [
@@ -205,6 +234,7 @@ function paragraph(
   keepNext: boolean,
   keepLines = false,
   lead?: ParagraphChild,
+  list?: number,
 ): Paragraph {
   const kids: ParagraphChild[] = [...(lead ? [lead] : []), ...p.runs.map(run)];
   if (p.aside?.length) {
@@ -227,7 +257,12 @@ function paragraph(
       lineRule: LineRuleType.EXACT,
     },
     ...(p.bullet
-      ? { numbering: { reference: BULLET_REF, level: 0 } }
+      ? {
+          numbering: {
+            reference: list === undefined ? BULLET_REF : referenceRef(list),
+            level: 0,
+          },
+        }
       : p.indent
         ? { indent: { left: twips(p.indent) } }
         : {}),
@@ -318,7 +353,8 @@ function photoCrop(photo: PhotoBox): PhotoCrop {
 function run(r: Run): ParagraphChild {
   // Word breaks lines itself: a no-break space before a separator binds it
   // to the item before, so no line starts with " · ".
-  const content = r.separator ? r.text.replace(/^ /, "\u00a0") : r.text;
+  const kept = r.text.replaceAll(KEPT_SPACE, "\u00a0");
+  const content = r.separator ? kept.replace(/^ /, "\u00a0") : kept;
   const text = new TextRun({ text: content, ...runProps(r.style) });
   return r.link ? new ExternalHyperlink({ link: r.link, children: [text] }) : text;
 }

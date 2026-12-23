@@ -1,4 +1,10 @@
-import type { Block, LayoutDocument, Paragraph, Run } from "../../layout/ir.ts";
+import {
+  type Block,
+  KEPT_SPACE,
+  type LayoutDocument,
+  type Paragraph,
+  type Run,
+} from "../../layout/ir.ts";
 
 /**
  * Markdown and plain-text renderers. Both read the linear layout (one column
@@ -9,7 +15,7 @@ import type { Block, LayoutDocument, Paragraph, Run } from "../../layout/ir.ts";
  */
 
 /** Paragraph text as one line (a CV text never needs a hard break). */
-const oneLine = (s: string) => s.replace(/\s*\n\s*/g, " ");
+const oneLine = (s: string) => s.replaceAll(KEPT_SPACE, " ").replace(/\s*\n\s*/g, " ");
 
 const blocksOf = (doc: LayoutDocument): (Paragraph | Paragraph[])[] =>
   doc.blocks.map((b: Block) => (b.kind === "group" ? b.blocks : b));
@@ -53,7 +59,20 @@ const mdRuns = (runs: Run[], styled = true) => runs.map((r) => mdRun(r, styled))
 /** Render a layout as Markdown (CommonMark, with GFM-safe escaping). */
 export function renderMarkdown(doc: LayoutDocument): string {
   const chunks: string[] = [];
+  let refs: string[] = [];
+  const flushRefs = () => {
+    if (refs.length) chunks.push(refs.join("\n"));
+    refs = [];
+  };
   for (const b of blocksOf(doc)) {
+    if (!Array.isArray(b) && b.role === "reference") {
+      const line = mdRuns(b.runs);
+      // Further lines of a reference stay inside its list item.
+      if (b.number === undefined) refs.push(`${refs.pop()}\\\n   ${mdLineStart(line)}`);
+      else refs.push(`${b.number}. ${mdLineStart(line)}`);
+      continue;
+    }
+    flushRefs();
     if (!Array.isArray(b)) {
       chunks.push(mdBlock(b));
       continue;
@@ -89,6 +108,7 @@ export function renderMarkdown(doc: LayoutDocument): string {
     }
     flush();
   }
+  flushRefs();
   return finish(chunks);
 }
 
@@ -113,22 +133,60 @@ function mdBlock(p: Paragraph): string {
 
 // --- Plain text -------------------------------------------------------------
 
-/** Run text, plus the address of a link whose text does not already show it. */
-function txtRun(r: Run): string {
+/** An address as a reader sees it: no scheme, no percent-encoding. */
+function bare(s: string): string {
+  const short = s.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+  try {
+    return decodeURIComponent(short);
+  } catch {
+    return short; // a literal `%`
+  }
+}
+
+/**
+ * Run text, plus the address of a link whose text does not already show it.
+ * `shown` holds addresses printed elsewhere in the same entry (a title linked
+ * to the DOI that is printed below it).
+ */
+function txtRun(r: Run, shown: Set<string>): string {
   const text = oneLine(r.text);
   const link = r.link;
   if (!link || /^(mailto|tel):/i.test(link)) return text;
-  const bare = (s: string) => s.replace(/^https?:\/\//i, "").replace(/\/$/, "");
-  return bare(link) === bare(text.trim()) ? text : `${text} (${link})`;
+  const address = bare(link);
+  return address === bare(text.trim()) || shown.has(address) ? text : `${text} (${link})`;
 }
 
-const txtRuns = (runs: Run[]) => runs.map(txtRun).join("");
+/** Links printed as their own address. */
+const printedLinks = (paragraphs: Paragraph[]) =>
+  new Set(
+    paragraphs
+      .flatMap((p) => p.runs)
+      .flatMap((r) => (r.link && bare(r.link) === bare(r.text.trim()) ? [bare(r.link)] : [])),
+  );
+
+function txtRuns(runs: Run[], shown = new Set<string>()): string {
+  let out = "";
+  let held = ""; // a link's address, waiting for the closing quote
+  runs.forEach((r, i) => {
+    const text = txtRun(r, shown);
+    const [, quotes = "", rest = ""] = /^([”’»]*)(.*)$/s.exec(text) ?? [];
+    out += quotes + held + rest;
+    held = "";
+    if (/^[”’»]/.test(runs[i + 1]?.text ?? "") && text !== oneLine(r.text)) {
+      held = text.slice(oneLine(r.text).length);
+      out = out.slice(0, -held.length);
+    }
+  });
+  return out;
+}
 
 /** Render a layout as plain text: headings underlined, highlights as `- ` lines. */
 export function renderText(doc: LayoutDocument): string {
   const chunks: string[] = [];
   let header: string[] = [];
-  for (const b of blocksOf(doc)) {
+  const blocks = blocksOf(doc);
+  let shownInReference = new Set<string>();
+  for (const [i, b] of blocks.entries()) {
     if (!Array.isArray(b) && (b.role === "name" || b.role === "headline" || b.role === "contact")) {
       header.push(txtRuns(b.runs));
       continue;
@@ -139,10 +197,11 @@ export function renderText(doc: LayoutDocument): string {
     }
     if (Array.isArray(b)) {
       // One CV entry, as a block of lines.
+      const shown = printedLinks(b);
       chunks.push(
         b
           .flatMap((p) => {
-            const line = txtRuns(p.runs);
+            const line = txtRuns(p.runs, shown);
             if (p.role === "bullet") return [`- ${line}`];
             return p.aside?.length ? [line, txtRuns(p.aside)] : [line];
           })
@@ -151,6 +210,19 @@ export function renderText(doc: LayoutDocument): string {
     } else if (b.role === "heading") {
       const text = txtRuns(b.runs);
       chunks.push(`${text}\n${"-".repeat([...text].length)}`);
+    } else if (b.role === "reference") {
+      if (b.number !== undefined) {
+        // This reference's lines: up to the next number or the next block.
+        const lines = [b];
+        for (const next of blocks.slice(i + 1)) {
+          if (Array.isArray(next) || next.role !== "reference" || next.number !== undefined) break;
+          lines.push(next);
+        }
+        shownInReference = printedLinks(lines);
+      }
+      const line = txtRuns(b.runs, shownInReference);
+      if (b.number === undefined) chunks.push(`${chunks.pop()}\n    ${line}`);
+      else chunks.push(`[${b.number}] ${line}`);
     } else {
       chunks.push(b.role === "bullet" ? `- ${txtRuns(b.runs)}` : txtRuns(b.runs));
     }

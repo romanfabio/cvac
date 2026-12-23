@@ -29,6 +29,11 @@ const CASES: Record<string, string[]> = {
   "long+academic": ["en"],
   "basic+executive": ["it"],
   "sidebar+creative": ["en"],
+  // Publications: both styles, default and custom templates.
+  publications: ["en", "it"],
+  "publications+academic": ["en"],
+  "publications+cite-entries": ["en"],
+  "publications+cite-numbered": ["en"],
 };
 
 const fonts = loadBundledFonts();

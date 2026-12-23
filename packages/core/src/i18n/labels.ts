@@ -5,10 +5,19 @@
 
 export interface Labels {
   sections: Record<
-    "summary" | "experience" | "education" | "skills" | "languages" | "projects" | "certifications",
+    | "summary"
+    | "experience"
+    | "education"
+    | "skills"
+    | "languages"
+    | "projects"
+    | "certifications"
+    | "publications",
     string
   >;
   present: string;
+  /** Ends a shortened author list. */
+  etAl: string;
   /** Abbreviated month names, January first. */
   monthsShort: readonly string[];
   monthsLong: readonly string[];
@@ -24,8 +33,10 @@ const en: Labels = {
     languages: "Languages",
     projects: "Projects",
     certifications: "Certifications",
+    publications: "Publications",
   },
   present: "Present",
+  etAl: "et al.",
   monthsShort: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
   monthsLong: [
     "January",
@@ -53,8 +64,10 @@ const it: Labels = {
     languages: "Lingue",
     projects: "Progetti",
     certifications: "Certificazioni",
+    publications: "Pubblicazioni",
   },
   present: "Presente",
+  etAl: "et al.",
   monthsShort: ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"],
   monthsLong: [
     "gennaio",
@@ -86,8 +99,10 @@ const de: Labels = {
     languages: "Sprachen",
     projects: "Projekte",
     certifications: "Zertifizierungen",
+    publications: "Publikationen",
   },
   present: "heute",
+  etAl: "et al.",
   monthsShort: [
     "Jan.",
     "Feb.",
@@ -128,8 +143,10 @@ const es: Labels = {
     languages: "Idiomas",
     projects: "Proyectos",
     certifications: "Certificaciones",
+    publications: "Publicaciones",
   },
   present: "Actualidad",
+  etAl: "et al.",
   monthsShort: [
     "ene.",
     "feb.",
@@ -170,8 +187,10 @@ const fr: Labels = {
     languages: "Langues",
     projects: "Projets",
     certifications: "Certifications",
+    publications: "Publications",
   },
   present: "Aujourd'hui",
+  etAl: "et al.",
   monthsShort: [
     "janv.",
     "févr.",
@@ -212,8 +231,10 @@ const nl: Labels = {
     languages: "Talen",
     projects: "Projecten",
     certifications: "Certificaten",
+    publications: "Publicaties",
   },
   present: "heden",
+  etAl: "et al.",
   monthsShort: [
     "jan.",
     "feb.",
@@ -254,8 +275,10 @@ const pt: Labels = {
     languages: "Idiomas",
     projects: "Projetos",
     certifications: "Certificações",
+    publications: "Publicações",
   },
   present: "Atual",
+  etAl: "et al.",
   monthsShort: [
     "jan.",
     "fev.",
